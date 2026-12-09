@@ -637,7 +637,7 @@ document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;S
 function showWho(email){const w=$('#who');w.innerHTML=email?`<span class="mut" style="font-size:14px">${esc(email)}</span><button class="btn s" id="logout">خروج</button>`:'';const b=$('#logout');if(b)b.onclick=async()=>{await sb.auth.signOut()}}
 function loginView(msg){
   S.ready=false;showWho('');$('#note').innerHTML='';
-  $('#view').innerHTML=`<div class="auth"><h2>دخول المدير</h2><p class="mut">واجهة الإدارة لصاحب المحل بس.</p>
+  $('#view').innerHTML=`<div class="auth"><h2>دخول المدير</h2><p class="mut">واجهة إدارة الكيان.</p>
    <form id="lf"><label>الإيميل<input name="em" type="email" required autocomplete="email" dir="ltr"></label>
    <label>كلمة السر<input name="pw" type="password" required minlength="6" autocomplete="current-password" dir="ltr"></label>
    <div class="err" id="lerr">${esc(msg||'')}</div>
@@ -651,7 +651,7 @@ function loginView(msg){
     if(error){er.textContent=errMsg(error);return}
     er.style.color='var(--pr)';er.textContent=data.session?'تم إنشاء الحساب':'تم إنشاء الحساب. افتح الإيميل واضغط رابط التفعيل، وبعدين ارجع هنا وادخل.'};
 }
-function notAdminView(email){S.ready=false;showWho(email);$('#view').innerHTML=`<div class="auth"><h2>الحساب مش مفعّل كمدير</h2><p>الحساب <b dir="ltr">${esc(email)}</b> اتعمل، بس لسه مالوش صلاحية المدير. الصلاحية دي بتتدّي لإيميل صاحب المحل بس.</p></div>`}
+function notAdminView(email){S.ready=false;showWho(email);$('#view').innerHTML=`<div class="auth"><h2>الحساب مش مفعّل كمدير</h2><p>الحساب <b dir="ltr">${esc(email)}</b> اتعمل، بس لسه مالوش صلاحية المدير. الصلاحية دي بتتدّي لإيميل مدير الكيان بس.</p></div>`}
 async function start(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return loginView();
