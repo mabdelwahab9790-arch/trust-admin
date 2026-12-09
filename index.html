@@ -149,6 +149,27 @@ tr.late td{background:var(--reds)}
 .tile .rm{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile.add{border-style:dashed;justify-content:center;color:var(--pr);min-height:190px}
 .tile.add span{font-size:40px;line-height:1}
+.ilist{display:flex;flex-direction:column;gap:10px;padding:12px 14px 16px}
+.ihead,.ich{display:grid;grid-template-columns:52px minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,1.5fr) 230px;gap:12px;align-items:center}
+.ihead{padding:0 18px;font-size:13px;color:var(--mut)}
+.ich{position:relative;overflow:hidden;padding:10px 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--card)}
+.ich>*{position:relative}
+.ich .ifill{position:absolute;inset-block:0;inset-inline-start:0;background:light-dark(rgb(11 79 138/.10),rgb(111 168 224/.14))}
+.ich.paid{background:var(--prs);border-color:light-dark(#c9dbef,#24405e)}
+.ich.late{background:var(--reds);border-color:light-dark(#f3b9be,#5a2228);box-shadow:0 6px 18px rgb(193 18 31/.12)}
+.ich.next{border-color:#3fa0ff;box-shadow:0 6px 18px rgb(63 160 255/.18)}
+.ib{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--soft);color:var(--mut);font-family:"Noto Kufi Arabic",sans-serif;font-weight:700;font-size:15px}
+.paid .ib{background:var(--pr);color:light-dark(#fff,#0f1217)}.late .ib{background:var(--red);color:#fff}.next .ib{background:#3fa0ff;color:#fff}
+.ic{display:flex;flex-direction:column;font-size:15px;min-width:0}.ic small{font-size:12px;color:var(--mut)}.ic small.red{color:var(--red)}.ic small.blue{color:var(--pr)}
+.inote{font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+.iact{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.pbtn{min-height:36px;padding:0 16px;border:0;border-radius:99px;background:var(--pr);color:light-dark(#fff,#0f1217);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.obtn{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.obtn:hover{border-color:var(--pr)}.ok-mark{font-size:13px;font-weight:600;color:var(--pr);padding:0 6px}
+@media(max-width:760px){.ihead{display:none}.ich{grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);border-radius:26px;padding:12px 14px;row-gap:8px}
+ .ich .ib{grid-row:span 2;width:36px;height:36px;font-size:14px}
+ .ic::before{content:attr(data-l);font-size:11px;color:var(--mut)}
+ .inote,.iact{grid-column:2/-1}.inote:has(.mut){display:none}.iact{justify-content:flex-start}}
 tr.paid td{color:var(--mut)}
 .inst .sub{font-size:12px;color:var(--mut);margin-top:2px;white-space:nowrap}
 .inst td.note{min-width:180px;max-width:280px;white-space:normal;font-size:14px}
@@ -398,15 +419,17 @@ function contract(k){
    <div class="prog" title="${pct}%"><i style="width:${pct}%"></i></div>
    <div class="km" style="padding-top:0"><div><small>سعر الكاش</small><b>${+k.price?money(+k.price):'—'}</b></div><div><small>المقدم</small><b>${money(+k.down||0)}</b></div><div><small>القسط الشهري</small><b>${(k.inst||[]).length?money(k.inst[0].amount):'—'}</b></div><div><small>المدة</small><b>${(k.inst||[]).length.toLocaleString('ar-EG')} شهر</b></div></div>
    ${k.ben?`<p class="mut" style="margin:0 18px 12px">المستفيد: <b style="color:var(--ink)">${esc(k.ben)}</b></p>`:''}${k.notes?`<p class="mut" style="margin:0 18px 12px">${esc(k.notes)}</p>`:''}
-   <details ${s.lateN||S.openK===k.id?'open':''}><summary>جدول الأقساط</summary><div class="scroll"><table class="ledger stack inst"><thead><tr><th>#</th><th>تاريخ الاستحقاق</th><th>تاريخ الدفع</th><th class="r">المبلغ المستحق</th><th class="r">المبلغ المدفوع</th><th>ملاحظات</th><th></th></tr></thead><tbody>
-   ${(k.inst||[]).map((i,idx)=>{const r=rem(i),late=isLate(i),paid=r<=0.004;return `<tr class="${late?'late':paid?'paid':''}"><td class="num">${i.n.toLocaleString('ar-EG')}</td>
-   <td class="num">${fmtD(i.due)}${late?`<div class="sub" style="color:var(--red)">متأخر ${daysLate(i.due).toLocaleString('ar-EG')} يوم</div>`:''}</td>
-   <td class="num">${i.pd&&i.paid?fmtD(i.pd)+(i.pd>i.due?`<div class="sub" style="color:var(--red)">بعد ${daysBetween(i.due,i.pd).toLocaleString('ar-EG')} يوم من الاستحقاق</div>`:''):'<span class="mut">—</span>'}</td>
-   <td class="r num">${money(i.amount)}</td>
-   <td class="r num">${i.paid?`<b style="color:var(--pr)">${money(i.paid)}</b>`:'<span class="mut">—</span>'}${i.paid&&!paid?`<div class="sub">فاضل ${money(r)}</div>`:''}</td>
-   <td class="note"><span>${i.note?esc(i.note):'<span class="mut">—</span>'}</span> <button class="btn s nb" data-note="${esc(k.id)}" data-i="${idx}" aria-label="تعديل الملاحظة">${i.note?'تعديل':'+ ملاحظة'}</button></td>
-   <td style="white-space:nowrap">${!paid?`<button class="btn s" data-pay="${esc(k.id)}" data-i="${idx}">سداد</button>`:''}${(i.paid||0)-(lg[idx]||0)>0.004?` <button class="btn s" data-undo="${esc(k.id)}" data-i="${idx}">إلغاء</button>`:''}</td></tr>`}).join('')}
-   </tbody></table></div></details>
+   <details ${s.lateN||S.openK===k.id?'open':''}><summary>جدول الأقساط</summary><div class="ilist">
+   <div class="ihead"><span>#</span><span>تاريخ الاستحقاق</span><span>تاريخ الدفع</span><span>المبلغ المستحق</span><span>المبلغ المدفوع</span><span>ملاحظات</span><span></span></div>
+   ${(()=>{const nx=(k.inst||[]).find(x=>rem(x)>0.004&&!isLate(x));return (k.inst||[]).map((i,idx)=>{const r=rem(i),late=isLate(i),paid=r<=0.004,st=paid?'paid':late?'late':i===nx?'next':'later',pct=!paid&&i.paid?Math.round(i.paid/i.amount*100):0;return `<div class="ich ${st}">${pct?`<i class="ifill" style="width:${pct}%"></i>`:''}
+    <span class="ib num">${i.n.toLocaleString('ar-EG')}</span>
+    <span class="ic" data-l="الاستحقاق"><span class="num">${fmtD(i.due)}</span>${late?`<small class="red">متأخر ${daysLate(i.due).toLocaleString('ar-EG')} يوم</small>`:st==='next'?'<small class="blue">القسط الجاي</small>':''}</span>
+    <span class="ic" data-l="الدفع">${i.pd&&i.paid?`<span class="num">${fmtD(i.pd)}</span>${i.pd>i.due?`<small class="red">بعد ${daysBetween(i.due,i.pd).toLocaleString('ar-EG')} يوم</small>`:''}`:'<span class="mut">—</span>'}</span>
+    <span class="ic" data-l="المستحق"><b class="num">${money(i.amount)}</b></span>
+    <span class="ic" data-l="المدفوع">${i.paid?`<b class="num" style="color:var(--pr)">${money(i.paid)}</b>`:'<span class="mut">—</span>'}${i.paid&&!paid?`<small>فاضل ${money(r)}</small>`:''}</span>
+    <span class="ic inote" data-l="ملاحظات">${i.note?esc(i.note):'<span class="mut">—</span>'}</span>
+    <span class="iact">${!paid?`<button class="pbtn" data-pay="${esc(k.id)}" data-i="${idx}">سداد</button>`:'<span class="ok-mark">مدفوع ✓</span>'}<button class="obtn" data-note="${esc(k.id)}" data-i="${idx}">${i.note?'تعديل':'+ ملاحظة'}</button>${(i.paid||0)-(lg[idx]||0)>0.004?`<button class="obtn" data-undo="${esc(k.id)}" data-i="${idx}">إلغاء</button>`:''}</span></div>`}).join('')})()}
+   </div></details>
    ${pays.length?`<details ${S.openK===k.id?'open':''}><summary>سجل الدفعات (${pays.length.toLocaleString('ar-EG')})</summary><div class="scroll"><table class="ledger stack"><thead><tr><th>التاريخ</th><th class="r">المبلغ</th><th>اتوزع على</th><th>ملاحظة</th><th></th></tr></thead><tbody>
    ${pays.slice().reverse().map(p=>`<tr><td class="num">${fmtD(p.d)}</td><td class="r num"><b>${money(p.a)}</b></td><td>${(p.alloc||[]).map(([j,t])=>`قسط ${(j+1).toLocaleString('ar-EG')}: <span class="num">${money(t)}</span>`).join('، ')}</td><td>${esc(p.note)}</td><td><button class="btn s d" data-dp="${esc(k.id)}" data-p="${esc(p.id)}">حذف الدفعة</button></td></tr>`).join('')}
    </tbody></table></div></details>`:''}</section>`;
