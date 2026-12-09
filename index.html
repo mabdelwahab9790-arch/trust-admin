@@ -150,6 +150,10 @@ tr.late td{background:var(--reds)}
 .tile.add{border-style:dashed;justify-content:center;color:var(--pr);min-height:190px}
 .tile.add span{font-size:40px;line-height:1}
 tr.paid td{color:var(--mut)}
+.inst .sub{font-size:12px;color:var(--mut);margin-top:2px;white-space:nowrap}
+.inst td.note{min-width:180px;max-width:280px;white-space:normal;font-size:14px}
+.inst .nb{min-height:30px;padding:0 10px;font-size:12px;margin-top:4px}
+@media(max-width:600px){.inst td.note{min-width:0;max-width:none}.inst .sub{white-space:normal}}
 </style>
 
 <style>
@@ -211,7 +215,7 @@ async function reload(){
   const [cs,ks,is,ps,os,subs]=await Promise.all([
     fetchAll('customers','id,code,name,phone,nid,work,guar,addr,notes,created_at,pin_hash','created_at'),
     fetchAll('contracts','id,customer_id,no,item,ben,price,down,notes,created_at','created_at'),
-    fetchAll('installments','id,contract_id,n,due,amount,paid,paid_date','n'),
+    fetchAll('installments','id,contract_id,n,due,amount,paid,paid_date,note','n'),
     fetchAll('payments','id,contract_id,d,amount,note,alloc,created_at','created_at'),
     fetchAll('offers','id,image_url,title,sort,active,created_at','sort'),
     fetchAll('push_subscriptions','id,customer_id,created_at','created_at')]);
@@ -219,7 +223,7 @@ async function reload(){
   S.offers=os;
   S.customers=cs.map(c=>({id:c.id,code:c.code,name:c.name,phone:c.phone||'',nid:c.nid||'',work:c.work||'',guar:c.guar||'',addr:c.addr||'',notes:c.notes||'',created:Date.parse(c.created_at),hasPin:!!c.pin_hash}));
   const km={};S.contracts=ks.map(k=>km[k.id]={id:k.id,cid:k.customer_id,no:k.no,item:k.item||'',ben:k.ben||'',price:+k.price||0,down:+k.down||0,notes:k.notes||'',created:Date.parse(k.created_at),inst:[],pays:[]});
-  is.forEach(i=>{const k=km[i.contract_id];if(k)k.inst.push({id:i.id,n:i.n,due:i.due,amount:+i.amount,paid:+i.paid,pd:i.paid_date||''})});
+  is.forEach(i=>{const k=km[i.contract_id];if(k)k.inst.push({id:i.id,n:i.n,due:i.due,amount:+i.amount,paid:+i.paid,pd:i.paid_date||'',note:i.note||''})});
   ps.forEach(p=>{const k=km[p.contract_id];if(k)k.pays.push({id:p.id,d:p.d,a:+p.amount,note:p.note||'',alloc:(p.alloc||[]).map(([n,t])=>[n-1,+t])})});
   S.contracts.forEach(k=>k.inst.sort((a,b)=>a.n-b.n));
   S.ready=true;
@@ -394,9 +398,14 @@ function contract(k){
    <div class="prog" title="${pct}%"><i style="width:${pct}%"></i></div>
    <div class="km" style="padding-top:0"><div><small>سعر الكاش</small><b>${+k.price?money(+k.price):'—'}</b></div><div><small>المقدم</small><b>${money(+k.down||0)}</b></div><div><small>القسط الشهري</small><b>${(k.inst||[]).length?money(k.inst[0].amount):'—'}</b></div><div><small>المدة</small><b>${(k.inst||[]).length.toLocaleString('ar-EG')} شهر</b></div></div>
    ${k.ben?`<p class="mut" style="margin:0 18px 12px">المستفيد: <b style="color:var(--ink)">${esc(k.ben)}</b></p>`:''}${k.notes?`<p class="mut" style="margin:0 18px 12px">${esc(k.notes)}</p>`:''}
-   <details ${s.lateN||S.openK===k.id?'open':''}><summary>جدول الأقساط</summary><div class="scroll"><table class="ledger stack"><thead><tr><th>#</th><th>تاريخ الاستحقاق</th><th>تاريخ الدفع</th><th class="r">القسط</th><th class="r">المدفوع</th><th class="r">المتبقي</th><th>الحالة</th><th></th></tr></thead><tbody>
-   ${(k.inst||[]).map((i,idx)=>{const r=rem(i),late=isLate(i);return `<tr class="${late?'late':r<=0.004?'paid':''}"><td class="num">${i.n.toLocaleString('ar-EG')}</td><td class="num">${fmtD(i.due)}</td><td class="num">${i.pd&&i.paid?fmtD(i.pd)+(i.pd>i.due?` <small style="color:var(--red)">(بعد ${daysBetween(i.due,i.pd).toLocaleString('ar-EG')} يوم)</small>`:''):'<span class="mut">—</span>'}</td><td class="r num">${money(i.amount)}</td><td class="r num">${money(i.paid||0)}</td><td class="r num">${money(r)}</td><td>${r<=0.004?`<span class="chip ok">مدفوع</span>`:late?`<span class="chip late">متأخر ${daysLate(i.due).toLocaleString('ar-EG')} يوم</span>`:(i.paid?'<span class="chip">مدفوع جزئيًا</span>':'<span class="chip">لم يحن</span>')}</td>
-   <td style="white-space:nowrap">${r>0.004?`<button class="btn s" data-pay="${esc(k.id)}" data-i="${idx}">سداد</button>`:''}${(i.paid||0)-(lg[idx]||0)>0.004?` <button class="btn s" data-undo="${esc(k.id)}" data-i="${idx}">إلغاء</button>`:''}</td></tr>`}).join('')}
+   <details ${s.lateN||S.openK===k.id?'open':''}><summary>جدول الأقساط</summary><div class="scroll"><table class="ledger stack inst"><thead><tr><th>#</th><th>تاريخ الاستحقاق</th><th>تاريخ الدفع</th><th class="r">المبلغ المستحق</th><th class="r">المبلغ المدفوع</th><th>ملاحظات</th><th></th></tr></thead><tbody>
+   ${(k.inst||[]).map((i,idx)=>{const r=rem(i),late=isLate(i),paid=r<=0.004;return `<tr class="${late?'late':paid?'paid':''}"><td class="num">${i.n.toLocaleString('ar-EG')}</td>
+   <td class="num">${fmtD(i.due)}${late?`<div class="sub" style="color:var(--red)">متأخر ${daysLate(i.due).toLocaleString('ar-EG')} يوم</div>`:''}</td>
+   <td class="num">${i.pd&&i.paid?fmtD(i.pd)+(i.pd>i.due?`<div class="sub" style="color:var(--red)">بعد ${daysBetween(i.due,i.pd).toLocaleString('ar-EG')} يوم من الاستحقاق</div>`:''):'<span class="mut">—</span>'}</td>
+   <td class="r num">${money(i.amount)}</td>
+   <td class="r num">${i.paid?`<b style="color:var(--pr)">${money(i.paid)}</b>`:'<span class="mut">—</span>'}${i.paid&&!paid?`<div class="sub">فاضل ${money(r)}</div>`:''}</td>
+   <td class="note"><span>${i.note?esc(i.note):'<span class="mut">—</span>'}</span> <button class="btn s nb" data-note="${esc(k.id)}" data-i="${idx}" aria-label="تعديل الملاحظة">${i.note?'تعديل':'+ ملاحظة'}</button></td>
+   <td style="white-space:nowrap">${!paid?`<button class="btn s" data-pay="${esc(k.id)}" data-i="${idx}">سداد</button>`:''}${(i.paid||0)-(lg[idx]||0)>0.004?` <button class="btn s" data-undo="${esc(k.id)}" data-i="${idx}">إلغاء</button>`:''}</td></tr>`}).join('')}
    </tbody></table></div></details>
    ${pays.length?`<details ${S.openK===k.id?'open':''}><summary>سجل الدفعات (${pays.length.toLocaleString('ar-EG')})</summary><div class="scroll"><table class="ledger stack"><thead><tr><th>التاريخ</th><th class="r">المبلغ</th><th>اتوزع على</th><th>ملاحظة</th><th></th></tr></thead><tbody>
    ${pays.slice().reverse().map(p=>`<tr><td class="num">${fmtD(p.d)}</td><td class="r num"><b>${money(p.a)}</b></td><td>${(p.alloc||[]).map(([j,t])=>`قسط ${(j+1).toLocaleString('ar-EG')}: <span class="num">${money(t)}</span>`).join('، ')}</td><td>${esc(p.note)}</td><td><button class="btn s d" data-dp="${esc(k.id)}" data-p="${esc(p.id)}">حذف الدفعة</button></td></tr>`).join('')}
@@ -526,6 +535,16 @@ document.addEventListener('submit',ev=>{if(ev.target.id!=='of')return;ev.prevent
     const url=sb.storage.from('offers').getPublicUrl(path).data.publicUrl;const mx=(S.offers||[]).reduce((m,o)=>Math.max(m,o.sort),0);
     const {error:e2}=await sb.from('offers').insert({image_url:url,title:title||null,sort:mx+1});if(e2)throw e2},'تم إضافة العرض')});
 
+function noteForm(k,idx){
+  const i=k.inst[idx];
+  open(`<h3>ملاحظة القسط ${i.n.toLocaleString('ar-EG')}</h3><p class="mut" style="margin-top:-6px">عقد <bdi dir="ltr">${esc(k.no)}</bdi> — مستحق ${fmtD(i.due)}</p>
+   <form id="f"><label>الملاحظة<textarea name="n" rows="3" maxlength="300" placeholder="مثال: وعد يدفع يوم ١٥">${esc(i.note||'')}</textarea></label>
+   <div class="foot"><button class="btn p">حفظ</button>${i.note?'<button type="button" class="btn d" id="clr">مسح الملاحظة</button>':''}<button type="button" class="btn" data-x>إلغاء</button></div></form>`,b=>{
+    const save=v=>{close();S.openK=k.id;act(async()=>{const {error}=await sb.from('installments').update({note:v||null}).eq('id',i.id);if(error)throw error},'تم حفظ الملاحظة')};
+    b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();save(val(b,'n'))};
+    const c=b.querySelector('#clr');if(c)c.onclick=()=>save('');
+  })}
+
 function pickK(){
   if(!S.customers.length){open(`<h3>عقد جديد</h3><p>لازم تضيف عميل الأول علشان تعمل له عقد.</p><div class="foot"><button class="btn p" id="nc">+ عميل جديد</button><button class="btn" data-x>إلغاء</button></div>`,b=>b.querySelector('#nc').onclick=()=>custForm());return}
   open(`<h3>عقد جديد — اختار العميل</h3><label>ابحث بالكود أو الاسم أو التليفون<input id="pq" type="search"></label><div class="pick" id="pl"></div><div class="foot"><button class="btn" id="nc">+ عميل جديد</button><button class="btn" data-x>إلغاء</button></div>`,b=>{
@@ -583,6 +602,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.ek){const k=K(t.dataset.ek);return kForm(custOf(k),k)}
   if(t.dataset.dk){const k=K(t.dataset.dk);return ask(`حذف العقد ${k.no} وكل أقساطه؟`,()=>{S.curK=null;deleteContract(k.id)})}
   if(t.dataset.pay)return payForm(K(t.dataset.pay),+t.dataset.i);
+  if(t.dataset.note)return noteForm(K(t.dataset.note),+t.dataset.i);
   if(t.dataset.dp){const k=K(t.dataset.dp),p=(k.pays||[]).find(x=>x.id===t.dataset.p);return ask(`حذف دفعة ${money(p.a)} بتاريخ ${fmtD(p.d)}؟ المبلغ هيرجع على الأقساط تاني.`,()=>{S.openK=k.id;delPayRpc(p.id)})}
   if(t.dataset.undo){const k=K(t.dataset.undo),j=+t.dataset.i;S.openK=k.id;setInstPaid(k.inst[j].id,r2(logged(k)[j]||0))}
 });
