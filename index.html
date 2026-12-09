@@ -641,7 +641,7 @@ async function start(){
 let lastEv='';
 sb.auth.onAuthStateChange(ev=>{if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT'].includes(ev)&&!(ev==='SIGNED_IN'&&lastEv==='SIGNED_IN'&&S.ready)){lastEv=ev;setTimeout(start,0)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.ready&&!busy&&!$('#modal').classList.contains('on'))reload().then(render).catch(()=>{})});
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&!$('#modal').classList.contains('on')){rl=true;location.reload()}})}
 }
 </script>
 </body>
