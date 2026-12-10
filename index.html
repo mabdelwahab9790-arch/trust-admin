@@ -504,9 +504,10 @@ function kForm(c,k){
    <label>الصنف / البيان<input name="item" value="${esc(e.item)}" placeholder="مثال: ثلاجة 16 قدم"></label>
    <label>تاريخ الشراء<input name="bought" type="date" value="${esc(k?(k.bought||''):today())}"></label>
    <label>سعر الكاش<input name="price" type="number" min="0" step="any" value="${esc(e.price||'')}"></label>
-   <label><b style="color:var(--ink)">الإجمالي *</b><input name="total" type="number" min="0" step="any" required value="${esc(e.total)}" ${dis}></label>
+   <label><b style="color:var(--ink)">الإجمالي *</b> <small id="autoT" class="blue" style="display:none">بيتحسب تلقائي</small><input name="total" type="number" min="0" step="any" required value="${esc(e.total)}" ${dis}></label>
    <label>المقدم<input name="down" type="number" min="0" step="any" value="${esc(e.down||'')}" placeholder="0" ${dis}></label>
    <label>عدد الأقساط<input name="months" type="number" min="1" max="120" step="1" value="${esc(e.months)}" placeholder="12" ${dis}></label>
+   <label>قيمة القسط <small class="mut">(اختياري)</small><input name="per" type="number" min="0" step="any" placeholder="اكتبه والإجمالي يتحسب" ${dis}></label>
    <label>تاريخ أول قسط<input name="first" type="date" value="${esc(e.first)}" ${dis}></label>
    <label>المستفيد<input name="ben" value="${esc(e.ben)}"></label>
    <label class="full">ملاحظات<textarea name="notes" rows="2">${esc(e.notes)}</textarea></label>
@@ -526,7 +527,12 @@ function kForm(c,k){
     const ov={};let rows=[],shownN=0,fin=0;
     if(k&&!paidAny){const a=k.inst||[];a.forEach((x,i)=>{ov[i]={a:x.amount,d:x.due}});
       /* keep only real overrides: drop ones equal to auto */ const t=e.total,d=+k.down||0;const per=Math.round((t-d)/a.length);a.forEach((x,i)=>{if(i<a.length-1&&x.amount===per)delete ov[i].a;if(x.due===addMonths(a[0].due,i))delete ov[i].d});if(a.length&&ov[a.length-1].a!=null&&Object.values(ov).filter(o=>o.a!=null).length===1)delete ov[a.length-1].a}
-    const build=()=>{const N=months(),f=first();fin=r2(Math.max(0,num('total')-num('down')));
+    const tIn=b.querySelector('[name=total]'),aT=b.querySelector('#autoT');
+    const build=()=>{const N=months(),f=first(),P=paidAny?0:r2(num('per'));
+      if(P>0){rows=[];for(let i=0;i<N;i++){const o=ov[i]||{};rows.push({a:o.a!=null?o.a:P,d:o.d||addMonths(f,i),ea:o.a!=null,edd:!!o.d})}
+        fin=r2(rows.reduce((s,r)=>s+r.a,0));tIn.value=r2(fin+num('down'));tIn.readOnly=true;tIn.style.background='var(--soft)';aT.style.display='';return}
+      if(!paidAny){tIn.readOnly=false;tIn.style.background='';aT.style.display='none'}
+      fin=r2(Math.max(0,num('total')-num('down')));
       const free=[];let fixed=0;for(let i=0;i<N;i++){if(ov[i]&&ov[i].a!=null)fixed+=ov[i].a;else free.push(i)}
       const rest=r2(fin-fixed),per=free.length?Math.round(rest/free.length):0;
       rows=[];for(let i=0;i<N;i++){const o=ov[i]||{};let a=o.a;if(a==null)a=i===free[free.length-1]?r2(rest-per*(free.length-1)):per;rows.push({a,d:o.d||addMonths(f,i),ea:o.a!=null,edd:!!o.d})}};
