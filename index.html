@@ -225,7 +225,7 @@ const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today=()=>ymd(new Date());
 const parse=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
 const addMonths=(s,k)=>{const d=parse(s),day=d.getDate(),t=new Date(d.getFullYear(),d.getMonth()+k,1);t.setDate(Math.min(day,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));return ymd(t)};
-const fmtD=s=>s?parse(s).toLocaleDateString('ar-EG',{day:'numeric',month:'short',year:'numeric'}):'';
+const fmtD=s=>{if(!s)return '';const d=parse(s);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)));
 const daysBetween=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
 const daysLate=s=>Math.round((parse(today())-parse(s))/864e5);
