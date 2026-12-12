@@ -292,11 +292,11 @@ function schedule(total,down,months,first){
 }
 const nextCode=()=>{const m=S.customers.reduce((x,c)=>Math.max(x,parseInt(c.code)||0),1000);return String(m+1)};
 const logged=k=>{const m={};(k.pays||[]).forEach(p=>(p.alloc||[]).forEach(([j,t])=>m[j]=(m[j]||0)+t));return m};
-function payPlan(k,a,from){const I=k.inst.map(x=>({amount:x.amount,paid:x.paid||0})),R=j=>r2(I[j].amount-I[j].paid),idx=[];for(let j=Math.max(0,from);j<I.length;j++)if(R(j)>0.004)idx.push(j);
+function payPlan(k,a,from,pd){let newI=null;const I=k.inst.map(x=>({amount:x.amount,paid:x.paid||0})),R=j=>r2(I[j].amount-I[j].paid),idx=[];for(let j=Math.max(0,from);j<I.length;j++)if(R(j)>0.004)idx.push(j);
   a=r2(a);let last=-1,nc=0;for(const j of idx){const t=R(j);if(a<t-0.004)break;I[j].paid=I[j].amount;a=r2(a-t);last=j;nc++;if(a<=0.004)break}
-  if(a>0.004){if(!nc){const f=idx[0],ln=idx.filter(j=>j>f).pop();if(ln==null)I[f].paid=r2(I[f].paid+a);else{const s=r2(R(f)-a);I[f].amount=r2(I[f].amount-s);I[f].paid=r2(I[f].paid+a);I[ln].amount=r2(I[ln].amount+s)}}
+  if(a>0.004){if(!nc){const f=idx[0],ln=idx.filter(j=>j>f).pop();if(ln==null){const s=r2(R(f)-a);I[f].amount=r2(I[f].amount-s);I[f].paid=r2(I[f].paid+a);const md=k.inst.reduce((m,x)=>x.due>m?x.due:m,'');let nd=addMonths(md,1);const p0=pd||today();if(nd<p0)nd=addMonths(p0,1);newI={n:k.inst.reduce((m,x)=>Math.max(m,x.n||0),0)+1,amount:s,due:nd}}else{const s=r2(R(f)-a);I[f].amount=r2(I[f].amount-s);I[f].paid=r2(I[f].paid+a);I[ln].amount=r2(I[ln].amount+s)}}
     else{let e=a;I[last].amount=r2(I[last].amount+e);I[last].paid=r2(I[last].paid+e);for(const j of idx.filter(j=>j>last).reverse()){if(e<=0.004)break;const d=Math.min(e,R(j));I[j].amount=r2(I[j].amount-d);e=r2(e-d)}}}
-  return I.map((x,j)=>({j,a0:k.inst[j].amount,p0:k.inst[j].paid||0,a1:x.amount,p1:x.paid})).filter(x=>Math.abs(x.a1-x.a0)>0.004||Math.abs(x.p1-x.p0)>0.004)}
+  const out=I.map((x,j)=>({j,a0:k.inst[j].amount,p0:k.inst[j].paid||0,a1:x.amount,p1:x.paid})).filter(x=>Math.abs(x.a1-x.a0)>0.004||Math.abs(x.p1-x.p0)>0.004);out.newI=newI;return out}
 function allocate(k,a,from){const out=[];for(let j=Math.max(0,from);j<k.inst.length&&a>0.004;j++){const r=rem(k.inst[j]);if(r<=0.004)continue;const t=r2(Math.min(r,a));out.push([j,t]);a=r2(a-t)}return out}
 const custOf=k=>S.customers.find(c=>c.id===k.cid)||{};
 
@@ -649,8 +649,8 @@ function payForm(k,idx){
     const inp=b.querySelector('[name=amt]'),pv=b.querySelector('#pv');
     const show=()=>{const a=r2(parseFloat(inp.value)||0);if(a<=0){pv.innerHTML='<span class="mut">اكتب أي مبلغ — أقل أو أكتر من القسط — وهتشوف هنا هيتوزع إزاي.</span>';return}
       if(a>left+0.004){pv.innerHTML=`<span style="color:var(--red)">المبلغ أكبر من المتبقي على العقد (${money(left)})</span>`;return}
-      pv.innerHTML=payPlan(k,a,from).map(x=>{const n=(x.j+1).toLocaleString('ar-EG'),paid=r2(x.p1-x.p0),closed=x.a1-x.p1<=0.004,chg=Math.abs(x.a1-x.a0)>0.004;return `<span>قسط ${n}: ${paid>0.004?`<b class="num">${money(paid)}</b> `:''}<small>${closed?(chg?`(يتقفل على ${money(x.a1)} بدل ${money(x.a0)})`:'(يتقفل)'):paid>0.004?`(يفضل ${money(x.a1-x.p1)})`:`يبقى ${money(x.a1)} بدل ${money(x.a0)}`}</small></span>`}).join('')};
-    inp.addEventListener('input',show);
+      {const pl=payPlan(k,a,from,val(b,'d'));pv.innerHTML=pl.map(x=>{const n=(x.j+1).toLocaleString('ar-EG'),paid=r2(x.p1-x.p0),closed=x.a1-x.p1<=0.004,chg=Math.abs(x.a1-x.a0)>0.004;return `<span>قسط ${n}: ${paid>0.004?`<b class="num">${money(paid)}</b> `:''}<small>${closed?(chg?`(يتقفل على ${money(x.a1)} بدل ${money(x.a0)})`:'(يتقفل)'):paid>0.004?`(يفضل ${money(x.a1-x.p1)})`:`يبقى ${money(x.a1)} بدل ${money(x.a0)}`}</small></span>`}).join('')+(pl.newI?`<span>قسط جديد ${pl.newI.n.toLocaleString('ar-EG')}: <b class="num">${money(pl.newI.amount)}</b> <small>(ميعاده ${fmtD(pl.newI.due)})</small></span>`:'')}};
+    inp.addEventListener('input',show);b.querySelector('[name=d]').addEventListener('change',show);
     b.querySelectorAll('[data-q]').forEach(q=>q.onclick=()=>{inp.value=q.dataset.q;show();inp.focus()});
     b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();const a=r2(parseFloat(inp.value)||0),d=val(b,'d');
       if(a<=0){b.querySelector('#err').textContent='اكتب مبلغ صحيح';return}if(a>left+0.004){b.querySelector('#err').textContent='المبلغ أكبر من المتبقي على العقد';return}
