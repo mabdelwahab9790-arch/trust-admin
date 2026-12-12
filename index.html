@@ -155,7 +155,7 @@ tr.late td{background:var(--reds)}
 .imgf .pv{width:72px;height:72px;border-radius:12px;border:1px dashed var(--line);display:grid;place-items:center;overflow:hidden;background:var(--soft);color:var(--mut);font-size:12px;text-align:center}
 .imgf .pv img{width:100%;height:100%;object-fit:cover}
 .imgf input[type=file]{display:none} .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin-top:12px;max-height:260px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--soft)} .gal[hidden]{display:none} .gal button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;font:inherit;color:inherit} .gal button:hover{border-color:var(--pr)} .gal img{width:72px;height:72px;object-fit:cover;border-radius:8px} .gal span{font-size:12px;color:var(--mut);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rtabs{display:flex;gap:8px;margin:14px 0 18px;flex-wrap:wrap} .rtab{font:inherit;font-weight:600;padding:10px 20px;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer} .rtab.on{background:var(--pr);border-color:var(--pr);color:#fff} .ksec{margin:22px 0 0;font-size:17px} .dsec{margin-top:26px;border-top:1px solid var(--line);padding-top:6px} .dsec>summary{cursor:pointer;padding:12px 0;font-weight:700;font-size:17px;color:var(--pr);min-height:44px} .tile.add{border-style:dashed;justify-content:center;color:var(--pr);min-height:190px}
+.rlist{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto} .rlist button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:12px 14px;min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--card);font:inherit;color:inherit;text-align:start;cursor:pointer} .rlist button:hover{border-color:var(--pr)} .rlist b{display:block} .rlist small{color:var(--mut);font-size:13px} .rlist .num{white-space:nowrap;font-weight:600} .lnk{font:inherit;background:none;border:0;padding:0;color:var(--pr);text-decoration:underline;cursor:pointer} .rtabs{display:flex;gap:8px;margin:14px 0 18px;flex-wrap:wrap} .rtab{font:inherit;font-weight:600;padding:10px 20px;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer} .rtab.on{background:var(--pr);border-color:var(--pr);color:#fff} .ksec{margin:22px 0 0;font-size:17px} .dsec{margin-top:26px;border-top:1px solid var(--line);padding-top:6px} .dsec>summary{cursor:pointer;padding:12px 0;font-weight:700;font-size:17px;color:var(--pr);min-height:44px} .tile.add{border-style:dashed;justify-content:center;color:var(--pr);min-height:190px}
 .tile.add span{font-size:40px;line-height:1}
 .ilist{display:flex;flex-direction:column;gap:10px;padding:12px 14px 16px}
 .ihead,.ich{display:grid;grid-template-columns:52px minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,1.5fr) 230px;gap:12px;align-items:center}
@@ -371,6 +371,33 @@ function home(){const t=totals();
    <button class="hb ${t.lateN?'warn':''}" data-go="late">${IC.late}<b>المتأخرات</b><small>${t.lateN?`${N(t.lateN)} قسط — ${money(t.late)}`:'مفيش متأخرات'}</small></button>
    <button class="hb" data-go="month">${IC.cal}<b>مستحق هذا الشهر</b><small>${t.monN?`${N(t.monN)} قسط — ${money(t.mon)}`:'مفيش أقساط'}</small></button>
    <button class="hb wide" data-go="offers">${IC.gift}<b>العروض</b><small>${N((S.offers||[]).filter(o=>o.active).length)} عرض ظاهر للعملاء</small></button></div></div>`}
+function repList(key){
+  if(key==='late'||key==='mon'){S.tab=key==='late'?'late':'month';S.cur=null;render();scrollTo(0,0);return}
+  const now=Date.now(),cs=[...S.customers].sort((a,b)=>(parseInt(a.code)||0)-(parseInt(b.code)||0));
+  const cRow=(c,right)=>({cid:c.id,main:c.name,sub:'كود '+c.code+(c.phone?' · '+c.phone:''),right});
+  const kRow=(k,right)=>{const c=custOf(k);return {cid:k.cid,kid:k.id,main:(k.item||'عقد')+' — '+k.no,sub:c.name||'',right}};
+  const inD=(c,n)=>c.last&&now-Date.parse(c.last)<=n*864e5;
+  const ks=[...S.contracts].sort((a,b)=>(b.created||0)-(a.created||0));
+  const R={
+    cust:['كل العملاء',cs.map(c=>{const s=cStats(c);return cRow(c,s.ks.length?money(s.rem):'بدون عقود')})],
+    latec:['عملاء عليهم متأخرات',cs.map(c=>[c,cStats(c)]).filter(([c,s])=>s.lateN).sort((a,b)=>b[1].late-a[1].late).map(([c,s])=>cRow(c,`<span style="color:var(--red)">${money(s.late)}</span>`))],
+    nok:['عملاء بدون عقود',cs.filter(c=>!S.contracts.some(k=>k.cid===c.id)).map(c=>cRow(c,''))],
+    k:['كل العقود',ks.map(k=>{const s=kStats(k);return kRow(k,s.done?'مكتمل':money(s.rem))})],
+    act:['العقود السارية',ks.filter(k=>!kStats(k).done).map(k=>kRow(k,money(kStats(k).rem)))],
+    done:['العقود المنتهية',ks.filter(k=>kStats(k).done).map(k=>kRow(k,money(kStats(k).total)))],
+    val:['قيمة العقود',ks.map(k=>[k,kStats(k)]).sort((a,b)=>b[1].total-a[1].total).map(([k,s])=>kRow(k,money(s.total)))],
+    paid:['المحصّل من كل عقد',ks.map(k=>[k,kStats(k)]).filter(([k,s])=>s.paid>0).sort((a,b)=>b[1].paid-a[1].paid).map(([k,s])=>kRow(k,money(s.paid)))],
+    rem:['المتبقي على كل عقد',ks.map(k=>[k,kStats(k)]).filter(([k,s])=>s.rem>0.004).sort((a,b)=>b[1].rem-a[1].rem).map(([k,s])=>kRow(k,money(s.rem)))],
+    pct:['نسبة التحصيل لكل عقد',ks.map(k=>[k,kStats(k)]).filter(([k,s])=>s.total>0).map(([k,s])=>[k,Math.round(s.paid/s.total*100)]).sort((a,b)=>a[1]-b[1]).map(([k,p])=>kRow(k,N(p)+'٪'))],
+    ever:['دخلوا التطبيق',cs.filter(c=>c.last).sort((a,b)=>Date.parse(b.last)-Date.parse(a.last)).map(c=>cRow(c,ago(c.last)))],
+    d7:['دخلوا آخر ٧ أيام',cs.filter(c=>inD(c,7)).sort((a,b)=>Date.parse(b.last)-Date.parse(a.last)).map(c=>cRow(c,ago(c.last)))],
+    d30:['دخلوا آخر ٣٠ يوم',cs.filter(c=>inD(c,30)).sort((a,b)=>Date.parse(b.last)-Date.parse(a.last)).map(c=>cRow(c,ago(c.last)))],
+    push:['مفعّلين الإشعارات',cs.filter(c=>S.pushC&&S.pushC.has(c.id)).map(c=>cRow(c,''))],
+    never:['لسه مادخلوش التطبيق',cs.filter(c=>!c.last).map(c=>cRow(c,c.hasPin?'':'مالوش رقم سري'))]
+  };
+  const [title,rows]=R[key]||['',[]];
+  open(`<h3>${title} <span class="mut" style="font-size:.75em">(${N(rows.length)})</span></h3>${rows.length?`<div class="rlist">${rows.map((r,i)=>`<button type="button" data-ri="${i}"><span><b>${esc(r.main)}</b><small>${esc(r.sub)}</small></span><span class="num">${r.right}</span></button>`).join('')}</div>`:'<p class="mut">مفيش حاجة هنا.</p>'}<div class="foot"><button class="btn" data-x>قفل</button></div>`,
+    b=>b.querySelectorAll('[data-ri]').forEach(x=>x.onclick=()=>{const r=rows[+x.dataset.ri];close();S.tab='list';S.cur=r.cid;S.curK=r.kid||null;if(r.kid)S.openK=r.kid;render();scrollTo(0,0)}))}
 function onlineList(){const on=onlineNow();open(`<h3>نشط الآن</h3><p class="mut" style="margin-top:-6px">العملاء اللي فاتحين تطبيق العملاء دلوقتي. بيتحدّث كل دقيقة.</p>${on.length?`<div style="display:flex;flex-direction:column;gap:8px">${on.map(c=>`<button class="btn" style="display:flex;justify-content:space-between;gap:12px;width:100%" data-oc="${esc(c.id)}"><span>${esc(c.name)}</span><span class="mut">كود ${esc(c.code)}</span></button>`).join('')}</div>`:'<p>مفيش حد فاتح التطبيق دلوقتي.</p>'}<div class="foot"><button class="btn" data-x>قفل</button></div>`,b=>b.querySelectorAll('[data-oc]').forEach(x=>x.onclick=()=>{close();S.cur=x.dataset.oc;S.curK=null;render();scrollTo(0,0)}))}
 function onlineNow(){const now=Date.now();return S.customers.filter(c=>c.seen&&now-Date.parse(c.seen)<=150000)}
 function ago(ts){if(!ts)return '';const d=new Date(ts),now=new Date(),m=Math.round((now-d)/6e4);
@@ -382,26 +409,26 @@ function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.pa
   const lateC=S.customers.filter(c=>cStats(c).lateN>0).length,noK=S.customers.filter(c=>!S.contracts.some(k=>k.cid===c.id)).length;
   const tabs=[['cust','العملاء'],['fin','المالية'],['app','التطبيق']].map(([id,l])=>`<button class="rtab${rt===id?' on':''}" data-rt="${id}" aria-pressed="${rt===id}">${l}</button>`).join('');
   const body=rt==='fin'?`<div class="cards">
-   <div class="cd"><small>إجمالي قيمة العقود</small><b>${money(t.val)}</b></div>
-   <div class="cd blue"><small>إجمالي المحصّل</small><b>${money(t.paid)}</b></div>
-   <div class="cd"><small>إجمالي المتبقي</small><b>${money(t.rem)}</b></div>
-   <div class="cd red"><small>المتأخرات</small><b>${money(t.late)}</b><small>${N(t.lateN)} قسط</small></div>
-   <div class="cd"><small>مستحق هذا الشهر</small><b>${money(t.mon)}</b><small>${N(t.monN)} قسط</small></div></div>
-  <div class="cd" style="margin-top:14px"><small>نسبة التحصيل من قيمة العقود: <b style="display:inline;font-size:18px">${N(pct)}٪</b></small><div class="prog" style="margin:10px 0 0"><i style="width:${pct}%"></i></div></div>`
+   <button class="cd" data-rep="val"><small>إجمالي قيمة العقود</small><b>${money(t.val)}</b></button>
+   <button class="cd blue" data-rep="paid"><small>إجمالي المحصّل</small><b>${money(t.paid)}</b></button>
+   <button class="cd" data-rep="rem"><small>إجمالي المتبقي</small><b>${money(t.rem)}</b></button>
+   <button class="cd red" data-rep="late"><small>المتأخرات</small><b>${money(t.late)}</b><small>${N(t.lateN)} قسط</small></button>
+   <button class="cd" data-rep="mon"><small>مستحق هذا الشهر</small><b>${money(t.mon)}</b><small>${N(t.monN)} قسط</small></button></div>
+  <button class="cd" data-rep="pct" style="margin-top:14px;width:100%"><small>نسبة التحصيل من قيمة العقود: <b style="display:inline;font-size:18px">${N(pct)}٪</b></small><div class="prog" style="margin:10px 0 0"><i style="width:${pct}%"></i></div></button>`
   :rt==='app'?`<div class="cards">
    ${(()=>{const on=onlineNow().length;return `<button class="cd${on?' live':''}" data-a="online" title="عرض الأسماء"><small>نشط الآن</small><b>${N(on)}</b><small>${on?'فاتحين التطبيق دلوقتي · اضغط للأسماء':'مفيش حد فاتح دلوقتي'}</small></button>`})()}
-   <div class="cd blue"><small>دخلوا التطبيق</small><b>${N(L.ever)} <span style="font-size:.6em;color:var(--mut)">من ${N(t.cust)}</span></b><small>ولو مرة واحدة</small></div>
-   <div class="cd"><small>دخلوا آخر ٧ أيام</small><b>${N(L.d7)}</b></div>
-   <div class="cd"><small>دخلوا آخر ٣٠ يوم</small><b>${N(L.d30)}</b></div>
-   <div class="cd"><small>مفعّلين الإشعارات</small><b>${N(L.push)}</b></div></div>
-  ${t.cust-L.ever>0?`<p class="mut" style="margin:10px 0 0;font-size:14px">${N(t.cust-L.ever)} عميل لسه مادخلوش التطبيق${t.cust-L.pin>0?`، منهم ${N(t.cust-L.pin)} مالهمش رقم سري`:''}. العدّ شغال من 10/12/2026.</p>`:''}`
+   <button class="cd blue" data-rep="ever"><small>دخلوا التطبيق</small><b>${N(L.ever)} <span style="font-size:.6em;color:var(--mut)">من ${N(t.cust)}</span></b><small>ولو مرة واحدة</small></button>
+   <button class="cd" data-rep="d7"><small>دخلوا آخر ٧ أيام</small><b>${N(L.d7)}</b></button>
+   <button class="cd" data-rep="d30"><small>دخلوا آخر ٣٠ يوم</small><b>${N(L.d30)}</b></button>
+   <button class="cd" data-rep="push"><small>مفعّلين الإشعارات</small><b>${N(L.push)}</b></button></div>
+  ${t.cust-L.ever>0?`<p class="mut" style="margin:10px 0 0;font-size:14px"><button type="button" class="lnk" data-rep="never">${N(t.cust-L.ever)} عميل لسه مادخلوش التطبيق</button>${t.cust-L.pin>0?`، منهم ${N(t.cust-L.pin)} مالهمش رقم سري`:''}. العدّ شغال من 10/12/2026.</p>`:''}`
   :`<div class="cards">
-   <div class="cd"><small>عدد العملاء</small><b>${N(t.cust)}</b></div>
-   <div class="cd red"><small>عملاء عليهم متأخرات</small><b>${N(lateC)}</b></div>
-   <div class="cd"><small>عملاء بدون عقود</small><b>${N(noK)}</b></div>
-   <div class="cd"><small>عدد العقود</small><b>${N(t.k)}</b></div>
-   <div class="cd"><small>عقود سارية</small><b>${N(t.act)}</b></div>
-   <div class="cd"><small>عقود منتهية</small><b>${N(t.done)}</b></div></div>`;
+   <button class="cd" data-rep="cust"><small>عدد العملاء</small><b>${N(t.cust)}</b></button>
+   <button class="cd red" data-rep="latec"><small>عملاء عليهم متأخرات</small><b>${N(lateC)}</b></button>
+   <button class="cd" data-rep="nok"><small>عملاء بدون عقود</small><b>${N(noK)}</b></button>
+   <button class="cd" data-rep="k"><small>عدد العقود</small><b>${N(t.k)}</b></button>
+   <button class="cd" data-rep="act"><small>عقود سارية</small><b>${N(t.act)}</b></button>
+   <button class="cd" data-rep="done"><small>عقود منتهية</small><b>${N(t.done)}</b></button></div>`;
   return `<h2 style="margin-top:8px;font-size:clamp(24px,3.4vw,32px)">التقارير</h2><div class="rtabs" role="group" aria-label="أقسام التقارير">${tabs}</div>${body}`}
 function render(){
   if(!S.ready)return;
@@ -676,6 +703,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.a==='pickK')return pickK();
   if(t.dataset.a==='online')return onlineList();
   if(t.dataset.rt){S.rt=t.dataset.rt;render();return}
+  if(t.dataset.rep)return repList(t.dataset.rep);
   const a=t.dataset.a;
   if(a==='back'){S.cur=null;S.curK=null;S.tab='list';render();return}
   if(a==='tiles'){S.curK=null;render();scrollTo(0,0);return}
