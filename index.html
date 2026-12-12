@@ -62,7 +62,7 @@ header{border-bottom:1px solid var(--line);background:var(--soft)}
 .stage h2{font-size:clamp(24px,3.6vw,38px);text-align:center;color:#fff}
 .stage h2.brand{display:block;width:100%;margin:0 auto clamp(18px,3vw,30px);text-align:center;font-size:clamp(40px,7vw,72px);font-weight:700;letter-spacing:0;text-shadow:0 6px 30px rgb(63 160 255/.45)}
 .stage p.sub{text-align:center;margin:8px auto 0;color:rgb(255 255 255/.75);max-width:46ch}
-.stage .hb.wide{grid-column:1/-1;flex-direction:row;min-height:84px} .stage .hb.wide2{grid-column:span 2;flex-direction:row} .stage .hb.live svg{stroke:#7CF29A} .stage .hb.live small{color:#bff5cc} @media(max-width:700px){.stage .hb.wide2{grid-column:auto;flex-direction:column}}
+.stage .hb.wide{grid-column:1/-1;flex-direction:row;min-height:84px} button.cd{font:inherit;color:inherit;text-align:start;cursor:pointer;display:flex;flex-direction:column} button.cd:hover{border-color:var(--pr)} .cd.live b{color:#15803d}
 .stage .home{max-width:840px;margin-inline:auto}
 .stage .hb{background:rgb(255 255 255/.09);border-color:rgb(255 255 255/.22);color:#fff;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .stage .hb svg{stroke:#fff}.stage .hb small{color:rgb(255 255 255/.75)}
@@ -361,10 +361,10 @@ function home(){const t=totals();
    <button class="hb pri" data-a="newCust">${IC.user}<b>عميل جديد</b><small>إضافة عميل بكود جديد</small></button>
    <button class="hb pri" data-a="pickK">${IC.doc}<b>عقد جديد</b><small>لعميل موجود</small></button>
    <button class="hb" data-go="stats">${IC.chart}<b>التفاصيل</b><small>أرقام الدفتر كله</small></button>
-   <button class="hb" data-go="list">${IC.users}<b>العملاء</b><small>${N(t.cust)} عميل</small></button>    ${(()=>{const on=onlineNow();return `<button class="hb ${on.length?'live':''}" data-a="online">${IC.users}<b>نشط الآن</b><small>${on.length?`${N(on.length)} ${on.length>10||on.length<3?'عميل':'عملاء'} فاتحين التطبيق`:'مفيش حد فاتح دلوقتي'}</small></button>`})()}
+   <button class="hb" data-go="list">${IC.users}<b>العملاء</b><small>${N(t.cust)} عميل</small></button>
    <button class="hb ${t.lateN?'warn':''}" data-go="late">${IC.late}<b>المتأخرات</b><small>${t.lateN?`${N(t.lateN)} قسط — ${money(t.late)}`:'مفيش متأخرات'}</small></button>
    <button class="hb" data-go="month">${IC.cal}<b>مستحق هذا الشهر</b><small>${t.monN?`${N(t.monN)} قسط — ${money(t.mon)}`:'مفيش أقساط'}</small></button>
-   <button class="hb wide2" data-go="offers">${IC.gift}<b>العروض</b><small>${N((S.offers||[]).filter(o=>o.active).length)} عرض ظاهر للعملاء</small></button></div></div>`}
+   <button class="hb wide" data-go="offers">${IC.gift}<b>العروض</b><small>${N((S.offers||[]).filter(o=>o.active).length)} عرض ظاهر للعملاء</small></button></div></div>`}
 function onlineList(){const on=onlineNow();open(`<h3>نشط الآن</h3><p class="mut" style="margin-top:-6px">العملاء اللي فاتحين تطبيق العملاء دلوقتي. بيتحدّث كل دقيقة.</p>${on.length?`<div style="display:flex;flex-direction:column;gap:8px">${on.map(c=>`<button class="btn" style="display:flex;justify-content:space-between;gap:12px;width:100%" data-oc="${esc(c.id)}"><span>${esc(c.name)}</span><span class="mut">كود ${esc(c.code)}</span></button>`).join('')}</div>`:'<p>مفيش حد فاتح التطبيق دلوقتي.</p>'}<div class="foot"><button class="btn" data-x>قفل</button></div>`,b=>b.querySelectorAll('[data-oc]').forEach(x=>x.onclick=()=>{close();S.cur=x.dataset.oc;S.curK=null;render();scrollTo(0,0)}))}
 function onlineNow(){const now=Date.now();return S.customers.filter(c=>c.seen&&now-Date.parse(c.seen)<=150000)}
 function ago(ts){if(!ts)return '';const d=new Date(ts),now=new Date(),m=Math.round((now-d)/6e4);
@@ -385,11 +385,12 @@ function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.pa
    <div class="cd red"><small>المتأخرات</small><b>${money(t.late)}</b><small>${N(t.lateN)} قسط</small></div></div>
   <h3 style="margin:26px 0 0;font-size:20px">استخدام تطبيق العملاء</h3>
   <div class="cards" style="margin-top:12px">
+   ${(()=>{const on=onlineNow().length;return `<button class="cd${on?' live':''}" data-a="online" title="عرض الأسماء"><small>نشط الآن</small><b>${N(on)}</b><small>${on?'فاتحين التطبيق دلوقتي · اضغط للأسماء':'مفيش حد فاتح دلوقتي'}</small></button>`})()}
    <div class="cd blue"><small>دخلوا التطبيق</small><b>${N(L.ever)} <span style="font-size:.6em;color:var(--mut)">من ${N(t.cust)}</span></b><small>ولو مرة واحدة</small></div>
    <div class="cd"><small>دخلوا آخر ٧ أيام</small><b>${N(L.d7)}</b></div>
    <div class="cd"><small>دخلوا آخر ٣٠ يوم</small><b>${N(L.d30)}</b></div>
    <div class="cd"><small>مفعّلين الإشعارات</small><b>${N(L.push)}</b></div></div>
-  ${t.cust-L.ever>0?`<p class="mut" style="margin:10px 0 0;font-size:14px">${N(t.cust-L.ever)} عميل لسه مادخلوش التطبيق${t.cust-L.pin>0?`، منهم ${N(t.cust-L.pin)} مالهمش رقم سري`:''}. العدّ شغال من ١٠ ديسمبر ٢٠٢٦.</p>`:''}
+  ${t.cust-L.ever>0?`<p class="mut" style="margin:10px 0 0;font-size:14px">${N(t.cust-L.ever)} عميل لسه مادخلوش التطبيق${t.cust-L.pin>0?`، منهم ${N(t.cust-L.pin)} مالهمش رقم سري`:''}. العدّ شغال من 10/12/2026.</p>`:''}
   <div class="cd" style="margin-top:14px"><small>نسبة التحصيل من قيمة العقود: <b style="display:inline;font-size:18px">${N(pct)}٪</b></small><div class="prog" style="margin:10px 0 0"><i style="width:${pct}%"></i></div></div>`}
 function render(){
   if(!S.ready)return;
@@ -711,7 +712,7 @@ async function start(){
 }
 let lastEv='';
 sb.auth.onAuthStateChange(ev=>{if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT'].includes(ev)&&!(ev==='SIGNED_IN'&&lastEv==='SIGNED_IN'&&S.ready)){lastEv=ev;setTimeout(start,0)}});
-setInterval(async()=>{if(document.hidden||!S.ready||busy||S.mode!=='db')return;try{const {data,error}=await sb.from('customers').select('id,last_seen_at');if(error)return;const m=new Map(data.map(r=>[r.id,r.last_seen_at||'']));let ch=false;S.customers.forEach(c=>{const v=m.get(c.id);if(v!==undefined&&v!==c.seen){c.seen=v;ch=true}});if(ch&&S.tab==='home'&&!S.cur&&!$('#modal').classList.contains('on'))render()}catch(_){}},60000);
+setInterval(async()=>{if(document.hidden||!S.ready||busy||S.mode!=='db')return;try{const {data,error}=await sb.from('customers').select('id,last_seen_at');if(error)return;const m=new Map(data.map(r=>[r.id,r.last_seen_at||'']));let ch=false;S.customers.forEach(c=>{const v=m.get(c.id);if(v!==undefined&&v!==c.seen){c.seen=v;ch=true}});if(ch&&S.tab==='stats'&&!S.cur&&!$('#modal').classList.contains('on'))render()}catch(_){}},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.ready&&!busy&&!$('#modal').classList.contains('on'))reload().then(render).catch(()=>{})});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&!$('#modal').classList.contains('on')){rl=true;location.reload()}})}
 }
