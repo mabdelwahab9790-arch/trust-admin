@@ -461,7 +461,7 @@ function dueList(late){
   const tot=items.reduce((s,x)=>s+rem(x.i),0);
   return `<div class="bar"><b>${late?'إجمالي المتأخر':'المتبقي من أقساط الشهر'}: <span class="num" style="color:${late?'var(--red)':'var(--pr)'}">${money(tot)}</span></b><span class="mut">${items.length.toLocaleString('ar-EG')} قسط</span></div>
   <table class="ledger stack"><thead><tr><th>الكود</th><th>العميل</th><th>التليفون</th><th>العقد</th><th>القسط</th><th>الاستحقاق</th><th class="r">المتبقي</th><th></th></tr></thead><tbody>
-  ${items.map(({k,i,idx})=>{const c=custOf(k);const dl=daysLate(i.due);return `<tr class="${isLate(i)?'late':''}"><td class="code num">${esc(c.code)}</td><td><a href="#" data-open="${esc(c.id)}" style="color:inherit"><b>${esc(c.name)}</b></a></td><td class="num">${esc(c.phone)}</td><td class="num"><bdi dir="ltr">${esc(k.no)}</bdi></td><td class="num">${i.n.toLocaleString('ar-EG')} من ${(k.inst.length).toLocaleString('ar-EG')}</td><td class="num">${fmtD(i.due)}${dl>0?` <small style="color:var(--red)">(${dl.toLocaleString('ar-EG')} يوم)</small>`:''}</td><td class="r num"><b>${money(rem(i))}</b></td><td><button class="btn s" data-pay="${esc(k.id)}" data-i="${idx}">سداد</button></td></tr>`}).join('')}
+  ${items.map(({k,i,idx})=>{const c=custOf(k);const dl=daysLate(i.due);return `<tr class="${isLate(i)?'late':''}"><td class="code num">${esc(c.code)}</td><td><a href="#" data-open="${esc(c.id)}" style="color:inherit"><b>${esc(c.name)}</b></a></td><td class="num">${esc(c.phone)}</td><td class="num"><bdi dir="ltr">${esc(k.no)}</bdi></td><td class="num">${i.n.toLocaleString('ar-EG')} من ${(k.inst.length).toLocaleString('ar-EG')}</td><td class="num">${fmtD(i.due)}${dl>0?` <small style="color:var(--red)">(${dl.toLocaleString('ar-EG')} يوم)</small>`:''}</td><td class="r num"><b>${money(rem(i))}</b></td><td><button class="btn s" data-gk="${esc(k.id)}">تفاصيل</button></td></tr>`}).join('')}
   </tbody></table>`;
 }
 
@@ -702,6 +702,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.a==='newCust')return custForm();
   if(t.dataset.a==='pickK')return pickK();
   if(t.dataset.a==='online')return onlineList();
+  if(t.dataset.gk){const k=S.contracts.find(x=>x.id===t.dataset.gk);if(k){S.tab='list';S.cur=k.cid;S.curK=k.id;S.openK=k.id;render();scrollTo(0,0)}return}
   if(t.dataset.rt){S.rt=t.dataset.rt;render();return}
   if(t.dataset.rep)return repList(t.dataset.rep);
   const a=t.dataset.a;
