@@ -154,7 +154,7 @@ tr.late td{background:var(--reds)}
 .imgf{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .imgf .pv{width:72px;height:72px;border-radius:12px;border:1px dashed var(--line);display:grid;place-items:center;overflow:hidden;background:var(--soft);color:var(--mut);font-size:12px;text-align:center}
 .imgf .pv img{width:100%;height:100%;object-fit:cover}
-.imgf input[type=file]{display:none}
+.imgf input[type=file]{display:none} .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin-top:12px;max-height:260px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--soft)} .gal[hidden]{display:none} .gal button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;font:inherit;color:inherit} .gal button:hover{border-color:var(--pr)} .gal img{width:72px;height:72px;object-fit:cover;border-radius:8px} .gal span{font-size:12px;color:var(--mut);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ksec{margin:22px 0 0;font-size:17px} .dsec{margin-top:26px;border-top:1px solid var(--line);padding-top:6px} .dsec>summary{cursor:pointer;padding:12px 0;font-weight:700;font-size:17px;color:var(--pr);min-height:44px} .tile.add{border-style:dashed;justify-content:center;color:var(--pr);min-height:190px}
 .tile.add span{font-size:40px;line-height:1}
 .ilist{display:flex;flex-direction:column;gap:10px;padding:12px 14px 16px}
@@ -263,16 +263,16 @@ const saveCustomer=o=>act(async()=>{const row={code:o.code,name:o.name,phone:o.p
   const q=S.customers.some(c=>c.id===o.id)?sb.from('customers').update(row).eq('id',o.id):sb.from('customers').insert({id:o.id,...row});const {error}=await q;if(error)throw error},'تم حفظ العميل');
 const deleteCustomer=id=>act(async()=>{const ims=S.contracts.filter(k=>k.cid===id&&k.img).map(k=>k.img);const {error}=await sb.from('customers').delete().eq('id',id);if(error)throw error;await rmImgs(ims)},'تم حذف العميل');
 const imgPath=u=>{const m=String(u||'').split('/products/')[1];return m?decodeURIComponent(m.split('?')[0]):''};
-async function rmImgs(urls){const ps=urls.map(imgPath).filter(Boolean);if(ps.length)try{await sb.storage.from('products').remove(ps)}catch(_){}}
+async function rmImgs(urls){urls=[...new Set(urls.filter(Boolean))];const keep=new Set();for(const u of urls){try{const {data,error}=await sb.from('contracts').select('id').eq('image_url',u).limit(1);if(error||data.length)keep.add(u)}catch(_){keep.add(u)}}const ps=urls.filter(u=>!keep.has(u)).map(imgPath).filter(Boolean);if(ps.length)try{await sb.storage.from('products').remove(ps)}catch(_){}}
 function shrinkImg(file,max=480){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);
   const sc=Math.min(1,max/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*sc)),h=Math.max(1,Math.round(im.height*sc)),cv=document.createElement('canvas');cv.width=w;cv.height=h;
   const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.drawImage(im,0,0,w,h);
   cv.toBlob(b=>{if(b&&b.type==='image/webp')return res(b);cv.toBlob(j=>j?res(j):rej(new Error('تعذر تجهيز الصورة')),'image/jpeg',.8)},'image/webp',.8)};
   im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('الملف ده مش صورة'))};im.src=u})}
 const saveContract=(o,inst,img)=>act(async()=>{const {error}=await sb.rpc('admin_save_contract',{p_id:o.id,p_customer:o.cid,p_no:o.no,p_item:o.item||'',p_ben:o.ben||'',p_price:o.price||0,p_down:o.down||0,p_notes:o.notes||'',p_purchase:o.bought||null,p_inst:inst?inst.map(i=>({n:i.n,due:i.due,amount:i.amount})):null});if(error)throw error;
-  if(img&&(img.blob||img.remove)){const old=(S.contracts.find(x=>x.id===o.id)||{}).img||'';let url=null;
-    if(img.blob){const path=o.id+'/'+Date.now()+(img.blob.type==='image/webp'?'.webp':'.jpg');const {error:e1}=await sb.storage.from('products').upload(path,img.blob,{contentType:img.blob.type,upsert:false});if(e1)throw e1;url=sb.storage.from('products').getPublicUrl(path).data.publicUrl}
-    const {error:e2}=await sb.from('contracts').update({image_url:url}).eq('id',o.id);if(e2)throw e2;if(old)await rmImgs([old])}},'تم حفظ العقد');
+  if(img&&(img.blob||img.remove||img.url)){const old=(S.contracts.find(x=>x.id===o.id)||{}).img||'';let url=null;
+    if(img.blob){const path=o.id+'/'+Date.now()+(img.blob.type==='image/webp'?'.webp':'.jpg');const {error:e1}=await sb.storage.from('products').upload(path,img.blob,{contentType:img.blob.type,upsert:false});if(e1)throw e1;url=sb.storage.from('products').getPublicUrl(path).data.publicUrl}else if(img.url)url=img.url;
+    const {error:e2}=await sb.from('contracts').update({image_url:url}).eq('id',o.id);if(e2)throw e2;if(old&&old!==url)await rmImgs([old])}},'تم حفظ العقد');
 const deleteContract=id=>act(async()=>{const im=(S.contracts.find(x=>x.id===id)||{}).img;const {error}=await sb.from('contracts').delete().eq('id',id);if(error)throw error;if(im)await rmImgs([im])},'تم حذف العقد');
 const payRpc=(kid,fromN,a,d,note)=>act(async()=>{const {error}=await sb.rpc('admin_pay',{p_contract:kid,p_from_n:fromN,p_amount:a,p_date:d,p_note:note||''});if(error)throw error},'تم تسجيل الدفعة');
 const delPayRpc=pid=>act(async()=>{const {error}=await sb.rpc('admin_delete_payment',{p_payment:pid});if(error)throw error},'تم حذف الدفعة');
@@ -516,18 +516,22 @@ function kForm(c,k){
    <label>المستفيد<input name="ben" value="${esc(e.ben)}"></label>
    <label class="full">ملاحظات<textarea name="notes" rows="2">${esc(e.notes)}</textarea></label>
    <div class="full"><small class="mut" style="display:block;margin-bottom:6px">صورة المنتج (اختياري)</small><div class="imgf"><span class="pv" id="pv">${k&&k.img?`<img src="${esc(k.img)}" alt="">`:'بدون صورة'}</span>
-    <label class="btn s" style="cursor:pointer;display:inline-flex;align-items:center">${k&&k.img?'تغيير الصورة':'اختيار صورة'}<input type="file" accept="image/*" id="imgIn"></label><button type="button" class="btn s d" id="imgRm" style="${k&&k.img?'':'display:none'}">شيل الصورة</button><small class="mut" id="imgInfo"></small></div></div></div>
+    <label class="btn s" style="cursor:pointer;display:inline-flex;align-items:center">${k&&k.img?'تغيير الصورة':'اختيار صورة'}<input type="file" accept="image/*" id="imgIn"></label>${(()=>{const n=new Set(S.contracts.filter(x=>x.img&&(!k||x.img!==k.img)).map(x=>x.img)).size;return n?`<button type="button" class="btn s" id="imgOld">من الصور السابقة (${N(n)})</button>`:''})()}<button type="button" class="btn s d" id="imgRm" style="${k&&k.img?'':'display:none'}">شيل الصورة</button><small class="mut" id="imgInfo"></small></div><div class="gal" id="gal" hidden></div></div></div>
    ${paidAny?'<p class="mut" style="font-size:14px">تم سداد أقساط في هذا العقد، لذلك لا يمكن تغيير الإجمالي أو المقدم أو الأقساط.</p>':`<div class="calc" id="calc"></div>
    <p class="mut" style="font-size:13px;margin:8px 0 0">الأقساط بتظهر تحت تلقائيًا حسب العدد. تقدر تغيّر مبلغ أو تاريخ أي قسط بإيدك، والباقي يتوزع لوحده على الأقساط اللي ما عدلتهاش.</p>
    <div class="sch" id="sch"></div>`}
    <div class="err" id="err"></div><div class="foot"><button class="btn p">حفظ العقد</button><button type="button" class="btn" data-x>إلغاء</button></div></form>`,b=>{
     const num=x=>parseFloat(b.querySelector(`[name=${x}]`).value)||0;
     const months=()=>Math.min(120,Math.max(1,Math.round(num('months'))||12)),first=()=>val(b,'first')||addMonths(today(),1);
-    const img={blob:null,remove:false},pv=b.querySelector('#pv'),rm=b.querySelector('#imgRm'),info=b.querySelector('#imgInfo');
+    const img={blob:null,remove:false,url:''},pv=b.querySelector('#pv'),rm=b.querySelector('#imgRm'),info=b.querySelector('#imgInfo');
     b.querySelector('#imgIn').onchange=async ev=>{const fl=ev.target.files[0];if(!fl)return;info.textContent='بيجهّز الصورة…';
-      try{img.blob=await shrinkImg(fl);img.remove=false;pv.innerHTML=`<img src="${URL.createObjectURL(img.blob)}" alt="">`;rm.style.display='';info.textContent=`${(fl.size/1048576).toLocaleString('ar-EG',{maximumFractionDigits:1})} ميجا ← ${Math.max(1,Math.round(img.blob.size/1024)).toLocaleString('ar-EG')} كيلوبايت`}
+      try{img.blob=await shrinkImg(fl);img.remove=false;img.url='';pv.innerHTML=`<img src="${URL.createObjectURL(img.blob)}" alt="">`;rm.style.display='';info.textContent=`${(fl.size/1048576).toLocaleString('ar-EG',{maximumFractionDigits:1})} ميجا ← ${Math.max(1,Math.round(img.blob.size/1024)).toLocaleString('ar-EG')} كيلوبايت`}
       catch(x){info.textContent=x.message||'تعذر قراءة الصورة';img.blob=null}ev.target.value=''};
-    rm.onclick=()=>{img.blob=null;img.remove=!!(k&&k.img);pv.textContent='بدون صورة';rm.style.display='none';info.textContent=''};
+    const ob=b.querySelector('#imgOld'),gal=b.querySelector('#gal');
+    if(ob)ob.onclick=()=>{if(!gal.hidden){gal.hidden=true;return}const seen=new Map();S.contracts.forEach(x=>{if(x.img&&(!k||x.img!==k.img)&&!seen.has(x.img))seen.set(x.img,x)});
+      gal.innerHTML=[...seen].map(([u,x])=>`<button type="button" data-u="${esc(u)}" title="${esc((x.item||'')+' — عقد '+x.no)}"><img src="${esc(u)}" alt="${esc(x.item||'')}" loading="lazy"><span>${esc(x.item||x.no)}</span></button>`).join('');gal.hidden=false;
+      gal.querySelectorAll('[data-u]').forEach(g=>g.onclick=()=>{img.url=g.dataset.u;img.blob=null;img.remove=false;pv.innerHTML=`<img src="${esc(img.url)}" alt="">`;rm.style.display='';info.textContent='هتتستخدم نفس الصورة من غير رفع جديد';gal.hidden=true})};
+    rm.onclick=()=>{img.blob=null;img.url='';img.remove=!!(k&&k.img);pv.textContent='بدون صورة';rm.style.display='none';info.textContent=''};
     const ov={};let rows=[],shownN=0,fin=0;
     if(k&&!paidAny){const a=k.inst||[];a.forEach((x,i)=>{ov[i]={a:x.amount,d:x.due}});
       /* keep only real overrides: drop ones equal to auto */ const t=e.total,d=+k.down||0;const per=Math.round((t-d)/a.length);a.forEach((x,i)=>{if(i<a.length-1&&x.amount===per)delete ov[i].a;if(x.due===addMonths(a[0].due,i))delete ov[i].d});if(a.length&&ov[a.length-1].a!=null&&Object.values(ov).filter(o=>o.a!=null).length===1)delete ov[a.length-1].a}
