@@ -91,7 +91,7 @@ header{border-bottom:1px solid var(--line);background:var(--soft)}
 .auth h2{font-size:26px;margin-bottom:6px}.auth form{display:grid;gap:12px;margin-top:14px}
 .auth input{display:block;width:100%;margin-top:4px;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .cchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
-.cchip{display:flex;align-items:center;gap:12px;width:100%;min-height:76px;padding:12px 14px;border:1.5px solid var(--line);border-radius:999px;background:var(--card);color:inherit;font:inherit;text-align:start;cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s}
+.cchip .cc-main small.cc-act{color:var(--pr);font-weight:600}.cchip .cc-main small.cc-act.none{color:var(--mut);font-weight:400} .cchip{display:flex;align-items:center;gap:12px;width:100%;min-height:76px;padding:12px 14px;border:1.5px solid var(--line);border-radius:999px;background:var(--card);color:inherit;font:inherit;text-align:start;cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s}
 .cchip:hover{border-color:var(--pr);transform:translateY(-2px);box-shadow:0 8px 22px rgb(11 79 138/.12)}
 .cchip.late{border-color:light-dark(#f3c4c8,#5a2228)}
 .cc-code{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--prs);color:var(--pr);font-family:"Noto Kufi Arabic",sans-serif;font-weight:700;font-size:15px}
@@ -409,7 +409,7 @@ function list(){
   return `<div class="bar"><input id="q" type="search" placeholder="ابحث بالكود أو الاسم أو التليفون أو جهة العمل أو الضامن" value="${esc(S.q)}" aria-label="بحث"></div>
   <div class="cchips">${rows.map(c=>{const s=cStats(c),st=s.lateN?'late':s.ks.length?'ok':'none';return `<button class="cchip ${st}" data-open="${esc(c.id)}">
     <span class="cc-code num">${esc(c.code)}</span>
-    <span class="cc-main"><b>${esc(c.name)}</b><small class="num">${esc(c.phone||'بدون تليفون')}</small></span>
+    <span class="cc-main"><b>${esc(c.name)}</b><small class="num">${esc(c.phone||'بدون تليفون')}</small>${s.ks.length?(()=>{const n=s.ks.filter(k=>!kStats(k).done).length;return `<small class="cc-act${n?'':' none'}">${n?`عقود نشطة: ${N(n)}`:'مفيش عقود نشطة'}</small>`})():''}</span>
     <span class="cc-side"><span class="chip ${s.lateN?'late':s.ks.length?'ok':''}">${s.lateN?`متأخر ${s.lateN.toLocaleString('ar-EG')}`:s.ks.length?'منتظم':'بدون عقود'}</span>${s.ks.length?`<small class="num">${money(s.rem)}</small>`:''}</span></button>`}).join('')}</div>
   ${rows.length?'':'<p class="mut">لا توجد نتائج للبحث.</p>'}`;
 }
