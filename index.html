@@ -365,7 +365,7 @@ function home(){const t=totals();
   return `<div class="stage">${BG}<h2 class="brand lat">Trust</h2><div class="home">
    <button class="hb pri" data-a="newCust">${IC.user}<b>عميل جديد</b><small>إضافة عميل بكود جديد</small></button>
    <button class="hb pri" data-a="pickK">${IC.doc}<b>عقد جديد</b><small>لعميل موجود</small></button>
-   <button class="hb" data-go="stats">${IC.chart}<b>التفاصيل</b><small>أرقام الدفتر كله</small></button>
+   <button class="hb" data-go="stats">${IC.chart}<b>التقارير</b><small>أرقام الدفتر كله</small></button>
    <button class="hb" data-go="list">${IC.users}<b>العملاء</b><small>${N(t.cust)} عميل</small></button>
    <button class="hb ${t.lateN?'warn':''}" data-go="late">${IC.late}<b>المتأخرات</b><small>${t.lateN?`${N(t.lateN)} قسط — ${money(t.late)}`:'مفيش متأخرات'}</small></button>
    <button class="hb" data-go="month">${IC.cal}<b>مستحق هذا الشهر</b><small>${t.monN?`${N(t.monN)} قسط — ${money(t.mon)}`:'مفيش أقساط'}</small></button>
@@ -378,7 +378,7 @@ function ago(ts){if(!ts)return '';const d=new Date(ts),now=new Date(),m=Math.rou
 function loginStats(){const now=Date.now(),cs=S.customers,inD=n=>cs.filter(c=>c.last&&now-Date.parse(c.last)<=n*864e5).length;
   return {ever:cs.filter(c=>c.last).length,d7:inD(7),d30:inD(30),push:cs.filter(c=>S.pushC&&S.pushC.has(c.id)).length,pin:cs.filter(c=>c.hasPin).length}}
 function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.paid/t.val*100):0;
-  return `<h2 style="margin-top:8px;font-size:clamp(24px,3.4vw,32px)">التفاصيل</h2>
+  return `<h2 style="margin-top:8px;font-size:clamp(24px,3.4vw,32px)">التقارير</h2>
   <div class="cards">
    <div class="cd"><small>عدد العملاء</small><b>${N(t.cust)}</b></div>
    <div class="cd"><small>عدد العقود</small><b>${N(t.k)}</b></div>
