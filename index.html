@@ -62,7 +62,7 @@ header{border-bottom:1px solid var(--line);background:var(--soft)}
 .stage h2{font-size:clamp(24px,3.6vw,38px);text-align:center;color:#fff}
 .stage h2.brand{display:block;width:100%;margin:0 auto clamp(18px,3vw,30px);text-align:center;font-size:clamp(40px,7vw,72px);font-weight:700;letter-spacing:0;text-shadow:0 6px 30px rgb(63 160 255/.45)}
 .stage p.sub{text-align:center;margin:8px auto 0;color:rgb(255 255 255/.75);max-width:46ch}
-.stage .hb.wide{grid-column:1/-1;flex-direction:row;min-height:84px}
+.stage .hb.wide{grid-column:1/-1;flex-direction:row;min-height:84px} .stage .hb.wide2{grid-column:span 2;flex-direction:row} .stage .hb.live svg{stroke:#7CF29A} .stage .hb.live small{color:#bff5cc} @media(max-width:700px){.stage .hb.wide2{grid-column:auto;flex-direction:column}}
 .stage .home{max-width:840px;margin-inline:auto}
 .stage .hb{background:rgb(255 255 255/.09);border-color:rgb(255 255 255/.22);color:#fff;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .stage .hb svg{stroke:#fff}.stage .hb small{color:rgb(255 255 255/.75)}
@@ -242,7 +242,7 @@ const errMsg=e=>{const m=String(e&&e.message||e||'');if(/duplicate key.*code/i.t
 async function fetchAll(table,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(table).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function reload(){
   const [cs,ks,is,ps,os,subs]=await Promise.all([
-    fetchAll('customers','id,code,name,phone,nid,work,guar,addr,notes,created_at,pin_hash,last_login_at,login_count','created_at'),
+    fetchAll('customers','id,code,name,phone,nid,work,guar,addr,notes,created_at,pin_hash,last_login_at,login_count,last_seen_at','created_at'),
     fetchAll('contracts','id,customer_id,no,item,ben,price,down,notes,created_at,purchase_date,image_url','created_at'),
     fetchAll('installments','id,contract_id,n,due,amount,paid,paid_date,note','n'),
     fetchAll('payments','id,contract_id,d,amount,note,alloc,created_at','created_at'),
@@ -250,7 +250,7 @@ async function reload(){
     fetchAll('push_subscriptions','id,customer_id,created_at','created_at')]);
   S.pushC=new Set(subs.map(s=>s.customer_id));
   S.offers=os;
-  S.customers=cs.map(c=>({id:c.id,code:c.code,name:c.name,phone:c.phone||'',nid:c.nid||'',work:c.work||'',guar:c.guar||'',addr:c.addr||'',notes:c.notes||'',created:Date.parse(c.created_at),hasPin:!!c.pin_hash,last:c.last_login_at||'',logins:+c.login_count||0}));
+  S.customers=cs.map(c=>({id:c.id,code:c.code,name:c.name,phone:c.phone||'',nid:c.nid||'',work:c.work||'',guar:c.guar||'',addr:c.addr||'',notes:c.notes||'',created:Date.parse(c.created_at),hasPin:!!c.pin_hash,last:c.last_login_at||'',seen:c.last_seen_at||'',logins:+c.login_count||0}));
   const km={};S.contracts=ks.map(k=>km[k.id]={id:k.id,cid:k.customer_id,no:k.no,item:k.item||'',ben:k.ben||'',price:+k.price||0,down:+k.down||0,notes:k.notes||'',bought:k.purchase_date||'',img:k.image_url||'',created:Date.parse(k.created_at),inst:[],pays:[]});
   is.forEach(i=>{const k=km[i.contract_id];if(k)k.inst.push({id:i.id,n:i.n,due:i.due,amount:+i.amount,paid:+i.paid,pd:i.paid_date||'',note:i.note||''})});
   ps.forEach(p=>{const k=km[p.contract_id];if(k)k.pays.push({id:p.id,d:p.d,a:+p.amount,note:p.note||'',alloc:(p.alloc||[]).map(([n,t])=>[n-1,+t])})});
@@ -361,10 +361,12 @@ function home(){const t=totals();
    <button class="hb pri" data-a="newCust">${IC.user}<b>عميل جديد</b><small>إضافة عميل بكود جديد</small></button>
    <button class="hb pri" data-a="pickK">${IC.doc}<b>عقد جديد</b><small>لعميل موجود</small></button>
    <button class="hb" data-go="stats">${IC.chart}<b>التفاصيل</b><small>أرقام الدفتر كله</small></button>
-   <button class="hb" data-go="list">${IC.users}<b>العملاء</b><small>${N(t.cust)} عميل</small></button>
+   <button class="hb" data-go="list">${IC.users}<b>العملاء</b><small>${N(t.cust)} عميل</small></button>    ${(()=>{const on=onlineNow();return `<button class="hb ${on.length?'live':''}" data-a="online">${IC.users}<b>نشط الآن</b><small>${on.length?`${N(on.length)} ${on.length>10||on.length<3?'عميل':'عملاء'} فاتحين التطبيق`:'مفيش حد فاتح دلوقتي'}</small></button>`})()}
    <button class="hb ${t.lateN?'warn':''}" data-go="late">${IC.late}<b>المتأخرات</b><small>${t.lateN?`${N(t.lateN)} قسط — ${money(t.late)}`:'مفيش متأخرات'}</small></button>
    <button class="hb" data-go="month">${IC.cal}<b>مستحق هذا الشهر</b><small>${t.monN?`${N(t.monN)} قسط — ${money(t.mon)}`:'مفيش أقساط'}</small></button>
-   <button class="hb wide" data-go="offers">${IC.gift}<b>العروض</b><small>${N((S.offers||[]).filter(o=>o.active).length)} عرض ظاهر للعملاء</small></button></div></div>`}
+   <button class="hb wide2" data-go="offers">${IC.gift}<b>العروض</b><small>${N((S.offers||[]).filter(o=>o.active).length)} عرض ظاهر للعملاء</small></button></div></div>`}
+function onlineList(){const on=onlineNow();open(`<h3>نشط الآن</h3><p class="mut" style="margin-top:-6px">العملاء اللي فاتحين تطبيق العملاء دلوقتي. بيتحدّث كل دقيقة.</p>${on.length?`<div style="display:flex;flex-direction:column;gap:8px">${on.map(c=>`<button class="btn" style="display:flex;justify-content:space-between;gap:12px;width:100%" data-oc="${esc(c.id)}"><span>${esc(c.name)}</span><span class="mut">كود ${esc(c.code)}</span></button>`).join('')}</div>`:'<p>مفيش حد فاتح التطبيق دلوقتي.</p>'}<div class="foot"><button class="btn" data-x>قفل</button></div>`,b=>b.querySelectorAll('[data-oc]').forEach(x=>x.onclick=()=>{close();S.cur=x.dataset.oc;S.curK=null;render();scrollTo(0,0)}))}
+function onlineNow(){const now=Date.now();return S.customers.filter(c=>c.seen&&now-Date.parse(c.seen)<=150000)}
 function ago(ts){if(!ts)return '';const d=new Date(ts),now=new Date(),m=Math.round((now-d)/6e4);
   const tm=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
   const dd=Math.round((day(now)-day(d))/864e5);if(m<2)return 'دلوقتي';if(m<60)return `من ${m.toLocaleString('ar-EG')} دقيقة`;if(dd===0)return `النهارده ${tm}`;if(dd===1)return `امبارح ${tm}`;if(dd<7)return `من ${dd.toLocaleString('ar-EG')} أيام`;return fmtD(ymd(d))}
@@ -655,6 +657,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.a==='home'){S.tab='home';S.cur=null;S.curK=null;render();scrollTo(0,0);return}
   if(t.dataset.a==='newCust')return custForm();
   if(t.dataset.a==='pickK')return pickK();
+  if(t.dataset.a==='online')return onlineList();
   const a=t.dataset.a;
   if(a==='back'){S.cur=null;S.curK=null;S.tab='list';render();return}
   if(a==='tiles'){S.curK=null;render();scrollTo(0,0);return}
@@ -708,6 +711,7 @@ async function start(){
 }
 let lastEv='';
 sb.auth.onAuthStateChange(ev=>{if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT'].includes(ev)&&!(ev==='SIGNED_IN'&&lastEv==='SIGNED_IN'&&S.ready)){lastEv=ev;setTimeout(start,0)}});
+setInterval(async()=>{if(document.hidden||!S.ready||busy||S.mode!=='db')return;try{const {data,error}=await sb.from('customers').select('id,last_seen_at');if(error)return;const m=new Map(data.map(r=>[r.id,r.last_seen_at||'']));let ch=false;S.customers.forEach(c=>{const v=m.get(c.id);if(v!==undefined&&v!==c.seen){c.seen=v;ch=true}});if(ch&&S.tab==='home'&&!S.cur&&!$('#modal').classList.contains('on'))render()}catch(_){}},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.ready&&!busy&&!$('#modal').classList.contains('on'))reload().then(render).catch(()=>{})});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&!$('#modal').classList.contains('on')){rl=true;location.reload()}})}
 }
