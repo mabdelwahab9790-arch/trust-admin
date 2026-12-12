@@ -306,7 +306,7 @@ function totals(){
   const t={cust:S.customers.length,k:S.contracts.length,act:0,done:0,val:0,paid:0,rem:0,late:0,lateN:0,mon:0,monN:0};
   const ms=today().slice(0,8)+'01',d=parse(today()),me=ymd(new Date(d.getFullYear(),d.getMonth()+1,0));
   S.contracts.forEach(k=>{const s=kStats(k);t.val+=s.total;t.paid+=s.paid;t.rem+=s.rem;t.late+=s.late;t.lateN+=s.lateN;if(s.done)t.done++;else t.act++;
-    (k.inst||[]).forEach(i=>{if(rem(i)>0.004&&i.due>=ms&&i.due<=me){t.mon+=rem(i);t.monN++}})});
+    (k.inst||[]).forEach(i=>{if(rem(i)>0.004&&i.due>=ms&&i.due<=today()){t.mon+=rem(i);t.monN++}})});
   return t}
 const N=n=>n.toLocaleString('ar-EG');
 const IC={
@@ -455,11 +455,11 @@ function list(){
 function dueList(late){
   const t=today(),mEnd=ymd(new Date(parse(t).getFullYear(),parse(t).getMonth()+1,0)),mStart=t.slice(0,8)+'01';
   const items=[];
-  S.contracts.forEach(k=>(k.inst||[]).forEach((i,idx)=>{if(rem(i)<=0.004)return;if(late?isLate(i):(i.due>=mStart&&i.due<=mEnd))items.push({k,i,idx})}));
+  S.contracts.forEach(k=>(k.inst||[]).forEach((i,idx)=>{if(rem(i)<=0.004)return;if(late?isLate(i):(i.due>=mStart&&i.due<=t))items.push({k,i,idx})}));
   items.sort((a,b)=>a.i.due<b.i.due?-1:1);
-  if(!items.length)return `<div class="empty" style="margin-top:22px"><h3>${late?'مفيش متأخرات':'مفيش أقساط مستحقة الشهر ده'}</h3><p>${late?'كل الأقساط اللي فات ميعادها اتسددت.':'كل أقساط الشهر الحالي اتسددت أو مفيش عقود.'}</p></div>`;
+  if(!items.length)return `<div class="empty" style="margin-top:22px"><h3>${late?'مفيش متأخرات':'مفيش أقساط مستحقة لحد النهارده الشهر ده'}</h3><p>${late?'كل الأقساط اللي فات ميعادها اتسددت.':'كل الأقساط اللي ميعادها من أول الشهر لحد النهارده اتسددت.'}</p></div>`;
   const tot=items.reduce((s,x)=>s+rem(x.i),0);
-  return `<div class="bar"><b>${late?'إجمالي المتأخر':'المتبقي من أقساط الشهر'}: <span class="num" style="color:${late?'var(--red)':'var(--pr)'}">${money(tot)}</span></b><span class="mut">${items.length.toLocaleString('ar-EG')} قسط</span></div>
+  return `<div class="bar"><b>${late?'إجمالي المتأخر':'المستحق من أول الشهر لحد النهارده'}: <span class="num" style="color:${late?'var(--red)':'var(--pr)'}">${money(tot)}</span></b><span class="mut">${items.length.toLocaleString('ar-EG')} قسط</span></div>
   <table class="ledger stack"><thead><tr><th>الكود</th><th>العميل</th><th>التليفون</th><th>العقد</th><th>القسط</th><th>الاستحقاق</th><th class="r">المتبقي</th><th></th></tr></thead><tbody>
   ${items.map(({k,i,idx})=>{const c=custOf(k);const dl=daysLate(i.due);return `<tr class="${isLate(i)?'late':''}"><td class="code num">${esc(c.code)}</td><td><a href="#" data-open="${esc(c.id)}" style="color:inherit"><b>${esc(c.name)}</b></a></td><td class="num">${esc(c.phone)}</td><td class="num"><bdi dir="ltr">${esc(k.no)}</bdi></td><td class="num">${i.n.toLocaleString('ar-EG')} من ${(k.inst.length).toLocaleString('ar-EG')}</td><td class="num">${fmtD(i.due)}${dl>0?` <small style="color:var(--red)">(${dl.toLocaleString('ar-EG')} يوم)</small>`:''}</td><td class="r num"><b>${money(rem(i))}</b></td><td><button class="btn s" data-pay="${esc(k.id)}" data-i="${idx}">سداد</button></td></tr>`}).join('')}
   </tbody></table>`;
