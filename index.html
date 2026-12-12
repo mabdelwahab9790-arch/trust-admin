@@ -238,7 +238,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 /* ---------- storage: Supabase ---------- */
 const SB_URL='https://zylvwebforjpiuroyyeg.supabase.co',SB_KEY='sb_publishable_-FHRJ3tQpFE5xHJFHBplNg_S_unHhVN';
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
-const errMsg=e=>{const m=String(e&&e.message||e||'');if(/duplicate key.*code/i.test(m))return 'الكود ده مستخدم لعميل تاني';if(/duplicate key.*no/i.test(m))return 'رقم العقد مستخدم قبل كده';if(/has payments/.test(m))return 'العقد عليه دفعات، مينفعش تغيّر أقساطه';if(/exceeds remaining/.test(m))return 'المبلغ أكبر من المتبقي على العقد';if(/not allowed|permission|row-level/i.test(m))return 'حسابك مالوش صلاحية المدير';if(/Failed to fetch|NetworkError/i.test(m))return 'مفيش اتصال بالإنترنت';return m};
+const errMsg=e=>{const m=String(e&&e.message||e||'');if(/duplicate key.*code/i.test(m))return 'الكود ده مستخدم لعميل تاني';if(/duplicate key.*no/i.test(m))return 'رقم العقد مستخدم قبل كده';if(/has payments/.test(m))return 'العقد عليه دفعات، مينفعش تغيّر أقساطه';if(/newer payments depend/.test(m))return 'فيه دفعات أحدث على نفس العقد غيّرت الأقساط دي. امسح الدفعات الأحدث الأول';if(/exceeds remaining/.test(m))return 'المبلغ أكبر من المتبقي على العقد';if(/not allowed|permission|row-level/i.test(m))return 'حسابك مالوش صلاحية المدير';if(/Failed to fetch|NetworkError/i.test(m))return 'مفيش اتصال بالإنترنت';return m};
 async function fetchAll(table,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(table).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function reload(){
   const [cs,ks,is,ps,os,subs]=await Promise.all([
@@ -292,6 +292,11 @@ function schedule(total,down,months,first){
 }
 const nextCode=()=>{const m=S.customers.reduce((x,c)=>Math.max(x,parseInt(c.code)||0),1000);return String(m+1)};
 const logged=k=>{const m={};(k.pays||[]).forEach(p=>(p.alloc||[]).forEach(([j,t])=>m[j]=(m[j]||0)+t));return m};
+function payPlan(k,a,from){const I=k.inst.map(x=>({amount:x.amount,paid:x.paid||0})),R=j=>r2(I[j].amount-I[j].paid),idx=[];for(let j=Math.max(0,from);j<I.length;j++)if(R(j)>0.004)idx.push(j);
+  a=r2(a);let last=-1,nc=0;for(const j of idx){const t=R(j);if(a<t-0.004)break;I[j].paid=I[j].amount;a=r2(a-t);last=j;nc++;if(a<=0.004)break}
+  if(a>0.004){if(!nc){const f=idx[0],ln=idx.filter(j=>j>f).pop();if(ln==null)I[f].paid=r2(I[f].paid+a);else{const s=r2(R(f)-a);I[f].amount=r2(I[f].amount-s);I[f].paid=r2(I[f].paid+a);I[ln].amount=r2(I[ln].amount+s)}}
+    else{let e=a;I[last].amount=r2(I[last].amount+e);I[last].paid=r2(I[last].paid+e);for(const j of idx.filter(j=>j>last).reverse()){if(e<=0.004)break;const d=Math.min(e,R(j));I[j].amount=r2(I[j].amount-d);e=r2(e-d)}}}
+  return I.map((x,j)=>({j,a0:k.inst[j].amount,p0:k.inst[j].paid||0,a1:x.amount,p1:x.paid})).filter(x=>Math.abs(x.a1-x.a0)>0.004||Math.abs(x.p1-x.p0)>0.004)}
 function allocate(k,a,from){const out=[];for(let j=Math.max(0,from);j<k.inst.length&&a>0.004;j++){const r=rem(k.inst[j]);if(r<=0.004)continue;const t=r2(Math.min(r,a));out.push([j,t]);a=r2(a-t)}return out}
 const custOf=k=>S.customers.find(c=>c.id===k.cid)||{};
 
@@ -644,7 +649,7 @@ function payForm(k,idx){
     const inp=b.querySelector('[name=amt]'),pv=b.querySelector('#pv');
     const show=()=>{const a=r2(parseFloat(inp.value)||0);if(a<=0){pv.innerHTML='<span class="mut">اكتب أي مبلغ — أقل أو أكتر من القسط — وهتشوف هنا هيتوزع إزاي.</span>';return}
       if(a>left+0.004){pv.innerHTML=`<span style="color:var(--red)">المبلغ أكبر من المتبقي على العقد (${money(left)})</span>`;return}
-      pv.innerHTML=allocate(k,a,from).map(([j,t])=>{const x=k.inst[j],full=t>=rem(x)-0.004;return `<span>قسط ${(j+1).toLocaleString('ar-EG')}: <b class="num">${money(t)}</b> ${full?'<small>(يتقفل)</small>':`<small>(يفضل ${money(rem(x)-t)})</small>`}</span>`}).join('')};
+      pv.innerHTML=payPlan(k,a,from).map(x=>{const n=(x.j+1).toLocaleString('ar-EG'),paid=r2(x.p1-x.p0),closed=x.a1-x.p1<=0.004,chg=Math.abs(x.a1-x.a0)>0.004;return `<span>قسط ${n}: ${paid>0.004?`<b class="num">${money(paid)}</b> `:''}<small>${closed?(chg?`(يتقفل على ${money(x.a1)} بدل ${money(x.a0)})`:'(يتقفل)'):paid>0.004?`(يفضل ${money(x.a1-x.p1)})`:`يبقى ${money(x.a1)} بدل ${money(x.a0)}`}</small></span>`}).join('')};
     inp.addEventListener('input',show);
     b.querySelectorAll('[data-q]').forEach(q=>q.onclick=()=>{inp.value=q.dataset.q;show();inp.focus()});
     b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();const a=r2(parseFloat(inp.value)||0),d=val(b,'d');
