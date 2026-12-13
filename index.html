@@ -507,7 +507,7 @@ function contract(k){
     <span class="ib num">${i.n.toLocaleString('ar-EG')}</span>
     <span class="ic" data-l="الاستحقاق"><span class="num">${fmtD(i.due)}</span>${late?`<small class="red">متأخر ${daysLate(i.due).toLocaleString('ar-EG')} يوم</small>`:st==='next'?'<small class="blue">القسط الجاي</small>':''}</span>
     <span class="ic" data-l="الدفع">${i.pd&&i.paid?`<span class="num">${fmtD(i.pd)}</span>${i.pd>i.due?`<small class="red">بعد ${daysBetween(i.due,i.pd).toLocaleString('ar-EG')} يوم</small>`:''}`:'<span class="mut">—</span>'}</span>
-    <span class="ic" data-l="المستحق"><b class="num">${money(i.planned??i.amount)}</b>${!paid&&Math.abs((i.planned??i.amount)-i.amount)>0.004?`<small>بعد الترحيل: ${money(i.amount)}</small>`:''}</span>
+    <span class="ic" data-l="المستحق"><b class="num">${money(paid?(i.planned??i.amount):i.amount)}</b></span>
     <span class="ic" data-l="المدفوع">${i.paid?`<b class="num" style="color:var(--pr)">${money(i.paid)}</b>`:'<span class="mut">—</span>'}${i.paid&&!paid?`<small>فاضل ${money(r)}</small>`:''}</span>
     <span class="ic inote" data-l="ملاحظات">${i.note?esc(i.note):'<span class="mut">—</span>'}</span>
     <span class="iact">${!paid?`<button class="pbtn" data-pay="${esc(k.id)}" data-i="${idx}">سداد</button>`:'<span class="ok-mark">مدفوع ✓</span>'}<button class="obtn" data-note="${esc(k.id)}" data-i="${idx}">${i.note?'تعديل':'+ ملاحظة'}</button>${(i.paid||0)-(lg[idx]||0)>0.004?`<button class="obtn" data-undo="${esc(k.id)}" data-i="${idx}">إلغاء</button>`:''}</span></div>`}).join('')})()}
