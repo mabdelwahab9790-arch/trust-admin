@@ -246,7 +246,7 @@ const errMsg=e=>{const m=String(e&&e.message||e||'');if(/duplicate key.*code/i.t
 async function fetchAll(table,cols,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(table).select(cols).order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
 async function reload(){
   const [cs,ks,is,ps,os,subs]=await Promise.all([
-    fetchAll('customers','id,code,name,phone,nid,work,guar,addr,notes,created_at,pin_hash,last_login_at,login_count,last_seen_at','created_at'),
+    fetchAll('customers','id,code,name,phone,nid,work,guar,addr,notes,created_at,pin_hash,last_login_at,login_count,last_seen_at,pin_fail,pin_locked_until','created_at'),
     fetchAll('contracts','id,customer_id,no,item,ben,price,down,notes,created_at,purchase_date,image_url','created_at'),
     fetchAll('installments','id,contract_id,n,due,amount,paid,paid_date,note','n'),
     fetchAll('payments','id,contract_id,d,amount,note,alloc,created_at','created_at'),
@@ -254,7 +254,7 @@ async function reload(){
     fetchAll('push_subscriptions','id,customer_id,created_at','created_at')]);
   S.pushC=new Set(subs.map(s=>s.customer_id));
   S.offers=os;
-  S.customers=cs.map(c=>({id:c.id,code:c.code,name:c.name,phone:c.phone||'',nid:c.nid||'',work:c.work||'',guar:c.guar||'',addr:c.addr||'',notes:c.notes||'',created:Date.parse(c.created_at),hasPin:!!c.pin_hash,last:c.last_login_at||'',seen:c.last_seen_at||'',logins:+c.login_count||0}));
+  S.customers=cs.map(c=>({id:c.id,code:c.code,name:c.name,phone:c.phone||'',nid:c.nid||'',work:c.work||'',guar:c.guar||'',addr:c.addr||'',notes:c.notes||'',created:Date.parse(c.created_at),hasPin:!!c.pin_hash,last:c.last_login_at||'',seen:c.last_seen_at||'',logins:+c.login_count||0,fails:+c.pin_fail||0,locked:c.pin_locked_until&&Date.parse(c.pin_locked_until)>Date.now()?c.pin_locked_until:''}));
   const km={};S.contracts=ks.map(k=>km[k.id]={id:k.id,cid:k.customer_id,no:k.no,item:k.item||'',ben:k.ben||'',price:+k.price||0,down:+k.down||0,notes:k.notes||'',bought:k.purchase_date||'',img:k.image_url||'',created:Date.parse(k.created_at),inst:[],pays:[]});
   is.forEach(i=>{const k=km[i.contract_id];if(k)k.inst.push({id:i.id,n:i.n,due:i.due,amount:+i.amount,paid:+i.paid,pd:i.paid_date||'',note:i.note||''})});
   ps.forEach(p=>{const k=km[p.contract_id];if(k)k.pays.push({id:p.id,d:p.d,a:+p.amount,note:p.note||'',alloc:(p.alloc||[]).map(([n,t,da,fl])=>[n-1,+t,+da||0,fl||''])})});
@@ -484,7 +484,7 @@ function detail(c){
    ${c.work||c.guar?`<div class="meta">${c.work?`<span>جهة العمل: <b style="color:var(--ink)">${esc(c.work)}</b></span>`:''}${c.guar?`<span>الضامن: <b style="color:var(--ink)">${esc(c.guar)}</b></span>`:''}</div>`:''}
    ${c.notes?`<p class="mut" style="margin:6px 0 0">${esc(c.notes)}</p>`:''}
    <div class="meta"><span>المتبقي: <b class="num" style="color:var(--ink)">${money(s.rem)}</b></span>${s.late?`<span style="color:var(--red)">متأخر: <b class="num">${money(s.late)}</b></span>`:''}</div></div>
-   <div class="acts"><button class="btn p" data-a="newK">+ عقد تقسيط</button><button class="btn" data-a="msg">إرسال إشعار</button><button class="btn" data-a="pin">${c.hasPin?'تغيير الرقم السري':'عمل رقم سري'}</button><button class="btn" data-a="editCust">تعديل</button><button class="btn d" data-a="delCust">حذف</button></div></div>
+   <div class="acts"><button class="btn p" data-a="newK">+ عقد تقسيط</button><button class="btn" data-a="msg">إرسال إشعار</button><button class="btn" data-a="pin">${c.hasPin?'تغيير الرقم السري':'عمل رقم سري'}</button>${c.locked||c.fails?`<button class="btn" data-a="unlock" style="color:var(--red)">${c.locked?'فك البلوك':'تصفير المحاولات الغلط'}</button>`:''}<button class="btn" data-a="editCust">تعديل</button><button class="btn d" data-a="delCust">حذف</button></div></div>
   ${S.curK&&ks.find(k=>k.id===S.curK)?`<button class="back" data-a="tiles">→ رجوع لعقود ${esc(c.name)}</button>${contract(ks.find(k=>k.id===S.curK))}`:ks.length?(()=>{const act=ks.filter(k=>!kStats(k).done),dn=ks.filter(k=>kStats(k).done);return `<h3 class="ksec">عقود سارية</h3>${act.length?'':'<p class="mut" style="margin:6px 0 0">مفيش عقود سارية للعميل ده.</p>'}<div class="tiles" style="margin-top:12px">${act.map(tile).join('')}<button class="tile add" data-a="newK"><span>+</span>عقد جديد</button></div>${dn.length?`<details class="dsec" data-dsec${S.doneOpen?' open':''}><summary>عقود منتهية (${N(dn.length)})</summary><div class="tiles" style="margin-top:12px">${dn.map(tile).join('')}</div></details>`:''}`})():`<div class="empty" style="margin-top:18px"><h3>لا توجد عقود لهذا العميل</h3><p>أضف عقد تقسيط ليظهر جدول الأقساط هنا.</p><button class="btn p" data-a="newK">+ عقد تقسيط</button></div>`}`;
 }
 
@@ -639,6 +639,12 @@ function msgForm(c){
     b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();const t=val(b,'t'),m=val(b,'b');if(!m){b.querySelector('#err').textContent='اكتب الرسالة';return}
       close();act(async()=>{const {error}=await sb.rpc('admin_send_notification',{p_customer:c.id,p_title:t,p_body:m});if(error)throw error},'تم إرسال الإشعار')}});
 }
+function unlockForm(c){
+  open(`<h3>${c.locked?'فك البلوك':'تصفير المحاولات الغلط'} — ${esc(c.name)}</h3><p>${c.locked?'العميل ده اتقفل عليه الدخول علشان دخّل الرقم السري غلط كذا مرة. لو فكّيت البلوك هيقدر يدخل على طول.':'العميل ده دخّل الرقم السري غلط '+c.fails+' مرة. التصفير بيرجّع العدّاد من الأول.'}</p>
+   <div class="err" id="err"></div><div class="foot"><button class="btn p" id="yes">${c.locked?'فك البلوك':'تصفير'}</button><button class="btn" data-x>إلغاء</button></div>`,b=>{
+    b.querySelector('#yes').onclick=async()=>{const {error}=await sb.rpc('admin_unlock_customer',{p_customer:c.id});
+      if(error){b.querySelector('#err').textContent='حصلت مشكلة، جرّب تاني';return}
+      c.locked='';c.fails=0;close();render();toast('تم فك البلوك')}})}
 function pinForm(c){
   const gen=()=>String(Math.floor(1000+Math.random()*9000));
   open(`<h3>الرقم السري — ${esc(c.name)}</h3><p class="mut" style="margin-top:-6px">العميل بيدخل تطبيق العملاء برقم تليفونه <b dir="ltr">${esc(c.phone||'—')}</b> + الرقم السري ده.</p>
@@ -733,6 +739,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.k){S.curK=t.dataset.k;S.openK=t.dataset.k;render();scrollTo(0,0);return}
   if(a==='editCust')return custForm(cur);
   if(a==='pin')return pinForm(cur);
+  if(a==='unlock')return unlockForm(cur);
   if(a==='msg')return msgForm(cur);
   if(t.dataset.offDel){const o=S.offers.find(x=>x.id===t.dataset.offDel);return ask('حذف العرض ده؟',()=>delOffer(o))}
   if(t.dataset.offTog){const o=S.offers.find(x=>x.id===t.dataset.offTog);return act(async()=>{const {error}=await sb.from('offers').update({active:!o.active}).eq('id',o.id);if(error)throw error},o.active?'العرض اتخفى عن العملاء':'العرض ظاهر للعملاء')}
