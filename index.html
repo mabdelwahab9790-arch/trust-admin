@@ -248,7 +248,7 @@ async function reload(){
   const [cs,ks,is,ps,os,subs]=await Promise.all([
     fetchAll('customers','id,code,name,phone,nid,work,guar,addr,notes,created_at,pin_hash,last_login_at,login_count,last_seen_at,pin_fail,pin_locked_until','created_at'),
     fetchAll('contracts','id,customer_id,no,item,ben,price,down,notes,created_at,purchase_date,image_url','created_at'),
-    fetchAll('installments','id,contract_id,n,due,amount,paid,paid_date,note','n'),
+    fetchAll('installments','id,contract_id,n,due,amount,planned,paid,paid_date,note','n'),
     fetchAll('payments','id,contract_id,d,amount,note,alloc,created_at','created_at'),
     fetchAll('offers','id,image_url,title,sort,active,created_at','sort'),
     fetchAll('push_subscriptions','id,customer_id,created_at','created_at')]);
@@ -256,7 +256,7 @@ async function reload(){
   S.offers=os;
   S.customers=cs.map(c=>({id:c.id,code:c.code,name:c.name,phone:c.phone||'',nid:c.nid||'',work:c.work||'',guar:c.guar||'',addr:c.addr||'',notes:c.notes||'',created:Date.parse(c.created_at),hasPin:!!c.pin_hash,last:c.last_login_at||'',seen:c.last_seen_at||'',logins:+c.login_count||0,fails:+c.pin_fail||0,locked:c.pin_locked_until&&Date.parse(c.pin_locked_until)>Date.now()?c.pin_locked_until:''}));
   const km={};S.contracts=ks.map(k=>km[k.id]={id:k.id,cid:k.customer_id,no:k.no,item:k.item||'',ben:k.ben||'',price:+k.price||0,down:+k.down||0,notes:k.notes||'',bought:k.purchase_date||'',img:k.image_url||'',created:Date.parse(k.created_at),inst:[],pays:[]});
-  is.forEach(i=>{const k=km[i.contract_id];if(k)k.inst.push({id:i.id,n:i.n,due:i.due,amount:+i.amount,paid:+i.paid,pd:i.paid_date||'',note:i.note||''})});
+  is.forEach(i=>{const k=km[i.contract_id];if(k)k.inst.push({id:i.id,n:i.n,due:i.due,amount:+i.amount,planned:i.planned==null?+i.amount:+i.planned,paid:+i.paid,pd:i.paid_date||'',note:i.note||''})});
   ps.forEach(p=>{const k=km[p.contract_id];if(k)k.pays.push({id:p.id,d:p.d,a:+p.amount,note:p.note||'',alloc:(p.alloc||[]).map(([n,t,da,fl])=>[n-1,+t,+da||0,fl||''])})});
   S.contracts.forEach(k=>k.inst.sort((a,b)=>a.n-b.n));
   S.ready=true;
@@ -507,7 +507,7 @@ function contract(k){
     <span class="ib num">${i.n.toLocaleString('ar-EG')}</span>
     <span class="ic" data-l="الاستحقاق"><span class="num">${fmtD(i.due)}</span>${late?`<small class="red">متأخر ${daysLate(i.due).toLocaleString('ar-EG')} يوم</small>`:st==='next'?'<small class="blue">القسط الجاي</small>':''}</span>
     <span class="ic" data-l="الدفع">${i.pd&&i.paid?`<span class="num">${fmtD(i.pd)}</span>${i.pd>i.due?`<small class="red">بعد ${daysBetween(i.due,i.pd).toLocaleString('ar-EG')} يوم</small>`:''}`:'<span class="mut">—</span>'}</span>
-    <span class="ic" data-l="المستحق"><b class="num">${money(i.amount)}</b></span>
+    <span class="ic" data-l="المستحق"><b class="num">${money(i.planned??i.amount)}</b>${!paid&&Math.abs((i.planned??i.amount)-i.amount)>0.004?`<small>بعد الترحيل: ${money(i.amount)}</small>`:''}</span>
     <span class="ic" data-l="المدفوع">${i.paid?`<b class="num" style="color:var(--pr)">${money(i.paid)}</b>`:'<span class="mut">—</span>'}${i.paid&&!paid?`<small>فاضل ${money(r)}</small>`:''}</span>
     <span class="ic inote" data-l="ملاحظات">${i.note?esc(i.note):'<span class="mut">—</span>'}</span>
     <span class="iact">${!paid?`<button class="pbtn" data-pay="${esc(k.id)}" data-i="${idx}">سداد</button>`:'<span class="ok-mark">مدفوع ✓</span>'}<button class="obtn" data-note="${esc(k.id)}" data-i="${idx}">${i.note?'تعديل':'+ ملاحظة'}</button>${(i.paid||0)-(lg[idx]||0)>0.004?`<button class="obtn" data-undo="${esc(k.id)}" data-i="${idx}">إلغاء</button>`:''}</span></div>`}).join('')})()}
