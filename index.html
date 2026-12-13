@@ -306,11 +306,12 @@ function allocate(k,a,from){const out=[];for(let j=Math.max(0,from);j<k.inst.len
 const custOf=k=>S.customers.find(c=>c.id===k.cid)||{};
 
 /* ---------- render ---------- */
+function paidThisMonth(ms,me){return new Set(S.contracts.filter(k=>(k.pays||[]).some(p=>p.d>=ms&&p.d<=me)).map(k=>k.id))}
 function totals(){
   const t={cust:S.customers.length,k:S.contracts.length,act:0,done:0,val:0,paid:0,rem:0,late:0,lateN:0,mon:0,monN:0};
-  const ms=today().slice(0,8)+'01',d=parse(today()),me=ymd(new Date(d.getFullYear(),d.getMonth()+1,0));
+  const ms=today().slice(0,8)+'01',d=parse(today()),me=ymd(new Date(d.getFullYear(),d.getMonth()+1,0)),pm=paidThisMonth(ms,me);
   S.contracts.forEach(k=>{const s=kStats(k);t.val+=s.total;t.paid+=s.paid;t.rem+=s.rem;t.late+=s.late;t.lateN+=s.lateN;if(s.done)t.done++;else t.act++;
-    (k.inst||[]).forEach(i=>{if(rem(i)>0.004&&i.due>=ms&&i.due<=me){t.mon+=rem(i);t.monN++}})});
+    if(!pm.has(k.id))(k.inst||[]).forEach(i=>{if(rem(i)>0.004&&i.due>=ms&&i.due<=me){t.mon+=rem(i);t.monN++}})});
   return t}
 const N=n=>n.toLocaleString('ar-EG');
 const IC={
@@ -464,10 +465,10 @@ function list(){
 
 function dueList(late){
   const t=today(),mEnd=ymd(new Date(parse(t).getFullYear(),parse(t).getMonth()+1,0)),mStart=t.slice(0,8)+'01';
-  const items=[];
-  S.contracts.forEach(k=>(k.inst||[]).forEach((i,idx)=>{if(rem(i)<=0.004)return;if(late?isLate(i):(i.due>=mStart&&i.due<=mEnd))items.push({k,i,idx})}));
+  const items=[],pm=late?new Set():paidThisMonth(mStart,mEnd);
+  S.contracts.forEach(k=>(k.inst||[]).forEach((i,idx)=>{if(rem(i)<=0.004)return;if(late?isLate(i):(!pm.has(k.id)&&i.due>=mStart&&i.due<=mEnd))items.push({k,i,idx})}));
   items.sort((a,b)=>a.i.due<b.i.due?-1:1);
-  if(!items.length)return `<div class="empty" style="margin-top:22px"><h3>${late?'مفيش متأخرات':'مفيش أقساط مستحقة الشهر ده'}</h3><p>${late?'كل الأقساط اللي فات ميعادها اتسددت.':'كل أقساط الشهر الحالي اتسددت أو مفيش عقود.'}</p></div>`;
+  if(!items.length)return `<div class="empty" style="margin-top:22px"><h3>${late?'مفيش متأخرات':'مفيش أقساط مستحقة الشهر ده'}</h3><p>${late?'كل الأقساط اللي فات ميعادها اتسددت.':'كل العملاء دفعوا الشهر ده أو مفيش أقساط.'}</p></div>`;
   const tot=items.reduce((s,x)=>s+rem(x.i),0);
   return `<div class="bar"><b>${late?'إجمالي المتأخر':'المتبقي من أقساط الشهر'}: <span class="num" style="color:${late?'var(--red)':'var(--pr)'}">${money(tot)}</span></b><span class="mut">${items.length.toLocaleString('ar-EG')} قسط</span></div>
   <table class="ledger stack"><thead><tr><th>الكود</th><th>العميل</th><th>التليفون</th><th>العقد</th><th>القسط</th><th>الاستحقاق</th><th class="r">المتبقي</th><th></th></tr></thead><tbody>
