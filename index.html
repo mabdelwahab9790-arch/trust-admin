@@ -436,9 +436,15 @@ function render(){
   if(S.cur&&!S.customers.find(c=>c.id===S.cur))S.cur=null;
   const back='<button class="back" data-a="home">→ الرئيسية</button>';
   $('#view').innerHTML=S.cur?detail(S.customers.find(c=>c.id===S.cur)):S.tab==='home'?home():back+(S.tab==='late'?dueList(true):S.tab==='month'?dueList(false):S.tab==='stats'?stats():S.tab==='offers'?offersView():list());
+  navSync();
   const q=$('#q');if(q&&document.activeElement!==q&&S.focusQ){q.focus();q.setSelectionRange(q.value.length,q.value.length)}
 }
 
+let navKey=null,navPop=false;
+function navSync(){const v=[S.tab,S.cur,S.curK],k=JSON.stringify(v);if(navPop||k===navKey)return;if(navKey===null)history.replaceState({nav:v},'');else history.pushState({nav:v},'');navKey=k}
+addEventListener('popstate',e=>{if(!S.ready)return;
+  if($('#modal').classList.contains('on')){$('#modal').classList.remove('on');$('#box').innerHTML='';return}
+  const v=e.state&&e.state.nav;if(!v)return;if(JSON.stringify(v)===navKey){history.back();return}[S.tab,S.cur,S.curK]=v;if(v[2])S.openK=v[2];navKey=JSON.stringify(v);navPop=true;try{render()}finally{navPop=false}scrollTo(0,0)});
 function list(){
   if(!S.customers.length)return `<div class="empty" style="margin-top:22px"><h3>الدفتر فاضي</h3><p>ابدأ بإضافة أول عميل، وسيأخذ رقم كود تلقائيًا، ثم أضف له عقود التقسيط.</p><button class="btn p" data-a="newCust">+ إضافة أول عميل</button></div>`;
   const q=S.q.trim().toLowerCase();
@@ -508,8 +514,8 @@ function contract(k){
 }
 
 /* ---------- modal ---------- */
-function open(html,mount){$('#box').innerHTML=html;$('#modal').classList.add('on');const f=$('#box').querySelector('input,select,textarea');if(f)f.focus();mount&&mount($('#box'))}
-function close(){$('#modal').classList.remove('on');$('#box').innerHTML=''}
+function open(html,mount){if(!$('#modal').classList.contains('on')&&navKey!==null)history.pushState({nav:JSON.parse(navKey),m:1},'');$('#box').innerHTML=html;$('#modal').classList.add('on');const f=$('#box').querySelector('input,select,textarea');if(f)f.focus();mount&&mount($('#box'))}
+function close(){if($('#modal').classList.contains('on')&&history.state&&history.state.m)history.replaceState({nav:history.state.nav},'');$('#modal').classList.remove('on');$('#box').innerHTML=''}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.dataset.x!==undefined)close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 function ask(msg,ok){open(`<h3>تأكيد</h3><p>${esc(msg)}</p><div class="foot"><button class="btn d" id="yes">نعم، احذف</button><button class="btn" data-x>إلغاء</button></div>`,b=>b.querySelector('#yes').onclick=()=>{close();ok()})}
