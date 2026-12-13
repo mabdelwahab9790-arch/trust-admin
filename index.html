@@ -519,12 +519,12 @@ function contract(k){
 /* ---------- modal ---------- */
 const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 function fixDates(r){r.querySelectorAll('input[type=date]').forEach(i=>{if(!i.min)i.min='2000-01-01';if(!i.max)i.max='2100-12-31';if(i.closest('table'))return;dateSelects(i)})}
-function dateSelects(i){const req=i.required,dis=i.disabled,v=i.value,cy=new Date().getFullYear(),vy=v?+v.slice(0,4):cy;
-  const y0=Math.min(cy-12,vy),y1=Math.max(cy+6,vy);const w=document.createElement('span');w.className='dsel';
+function dateSelects(i){const req=i.required,dis=i.disabled,cy=new Date().getFullYear();let v=i.value;if(v&&(+v.slice(0,4)<2000||+v.slice(0,4)>2100)){v='';i.value=''}const vy=v?+v.slice(0,4):cy;
+  const y0=Math.max(2000,Math.min(cy-12,vy)),y1=Math.min(2100,Math.max(cy+6,vy));const w=document.createElement('span');w.className='dsel';
   const opt=(val,txt,sel)=>`<option value="${val}"${sel?' selected':''}>${txt}</option>`;
   const [Y,M,D]=v?v.split('-').map(Number):[0,0,0];
   w.innerHTML=`<select data-p="d" aria-label="اليوم"${dis?' disabled':''}>${opt('','يوم',!D)}${Array.from({length:31},(_,k)=>opt(k+1,k+1,D===k+1)).join('')}</select><select data-p="m" aria-label="الشهر"${dis?' disabled':''}>${opt('','شهر',!M)}${MONTHS.map((n,k)=>opt(k+1,(k+1)+' - '+n,M===k+1)).join('')}</select><select data-p="y" aria-label="السنة"${dis?' disabled':''}>${opt('','سنة',!Y)}${Array.from({length:y1-y0+1},(_,k)=>opt(y1-k,y1-k,Y===y1-k)).join('')}</select>`;
-  i.type='hidden';i.after(w);
+  i.type='hidden';i.value=v;i.after(w);
   const sync=()=>{const g=p=>+w.querySelector(`[data-p=${p}]`).value;let d=g('d'),m=g('m'),y=g('y');
     if(d&&m&&y){const last=new Date(y,m,0).getDate();if(d>last){d=last;w.querySelector('[data-p=d]').value=d}i.value=y+'-'+pad(m)+'-'+pad(d)}else i.value='';
     i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))};
