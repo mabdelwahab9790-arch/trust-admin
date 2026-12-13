@@ -20,6 +20,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans
 h1,h2,h3{font-family:"Noto Kufi Arabic","IBM Plex Sans Arabic",sans-serif;line-height:1.2;margin:0;text-wrap:balance}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
 button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+input[type=date]{direction:ltr;text-align:right;min-width:0}
+.dsel{display:flex;gap:6px;margin-top:4px}.dsel select{flex:1 1 0;min-width:0;min-height:46px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.dsel select:nth-child(2){flex:1.6 1 0}
+input[type=date]::-webkit-date-and-time-value{text-align:right}
 .btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;white-space:nowrap}
 .btn:hover{border-color:var(--pr)}.btn.p{background:var(--pr);border-color:var(--pr);color:light-dark(#fff,#0f1217);font-weight:600}
 .btn.d{color:var(--red)}.btn.s{min-height:36px;padding:0 12px;font-size:14px}
@@ -514,7 +517,19 @@ function contract(k){
 }
 
 /* ---------- modal ---------- */
-function open(html,mount){if(!$('#modal').classList.contains('on')&&navKey!==null)history.pushState({nav:JSON.parse(navKey),m:1},'');$('#box').innerHTML=html;$('#modal').classList.add('on');const f=$('#box').querySelector('input,select,textarea');if(f)f.focus();mount&&mount($('#box'))}
+const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function fixDates(r){r.querySelectorAll('input[type=date]').forEach(i=>{if(!i.min)i.min='2000-01-01';if(!i.max)i.max='2100-12-31';if(i.closest('table'))return;dateSelects(i)})}
+function dateSelects(i){const req=i.required,dis=i.disabled,v=i.value,cy=new Date().getFullYear(),vy=v?+v.slice(0,4):cy;
+  const y0=Math.min(cy-12,vy),y1=Math.max(cy+6,vy);const w=document.createElement('span');w.className='dsel';
+  const opt=(val,txt,sel)=>`<option value="${val}"${sel?' selected':''}>${txt}</option>`;
+  const [Y,M,D]=v?v.split('-').map(Number):[0,0,0];
+  w.innerHTML=`<select data-p="d" aria-label="اليوم"${dis?' disabled':''}>${opt('','يوم',!D)}${Array.from({length:31},(_,k)=>opt(k+1,k+1,D===k+1)).join('')}</select><select data-p="m" aria-label="الشهر"${dis?' disabled':''}>${opt('','شهر',!M)}${MONTHS.map((n,k)=>opt(k+1,(k+1)+' - '+n,M===k+1)).join('')}</select><select data-p="y" aria-label="السنة"${dis?' disabled':''}>${opt('','سنة',!Y)}${Array.from({length:y1-y0+1},(_,k)=>opt(y1-k,y1-k,Y===y1-k)).join('')}</select>`;
+  i.type='hidden';i.after(w);
+  const sync=()=>{const g=p=>+w.querySelector(`[data-p=${p}]`).value;let d=g('d'),m=g('m'),y=g('y');
+    if(d&&m&&y){const last=new Date(y,m,0).getDate();if(d>last){d=last;w.querySelector('[data-p=d]').value=d}i.value=y+'-'+pad(m)+'-'+pad(d)}else i.value='';
+    i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))};
+  w.querySelectorAll('select').forEach(s=>{s.required=req;s.addEventListener('change',sync)})}
+function open(html,mount){if(!$('#modal').classList.contains('on')&&navKey!==null)history.pushState({nav:JSON.parse(navKey),m:1},'');$('#box').innerHTML=html;fixDates($('#box'));$('#modal').classList.add('on');const f=$('#box').querySelector('input,select,textarea');if(f)f.focus();mount&&mount($('#box'))}
 function close(){if($('#modal').classList.contains('on')&&history.state&&history.state.m)history.replaceState({nav:history.state.nav},'');$('#modal').classList.remove('on');$('#box').innerHTML=''}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.dataset.x!==undefined)close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
@@ -590,7 +605,7 @@ function kForm(c,k){
       rows=[];for(let i=0;i<N;i++){const o=ov[i]||{};let a=o.a;if(a==null)a=i===free[free.length-1]?r2(rest-per*(free.length-1)):per;rows.push({a,d:o.d||addMonths(f,i),ea:o.a!=null,edd:!!o.d})}};
     const draw=()=>{const sc=b.querySelector('#sch');if(!sc)return;build();
       if(rows.length!==shownN){shownN=rows.length;sc.innerHTML=`<table><thead><tr><th>#</th><th>تاريخ الاستحقاق</th><th>مبلغ القسط</th><th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td class="num">${(i+1).toLocaleString('ar-EG')}</td><td><input type="date" data-r="${i}" data-f="d"></td><td><input type="number" step="any" min="0" data-r="${i}" data-f="a" class="num"></td><td><button type="button" class="rs" data-rs="${i}" title="رجّع القيمة التلقائية" aria-label="رجّع القيمة التلقائية">↺</button></td></tr>`).join('')}</tbody></table>`}
-      rows.forEach((r,i)=>{const da=sc.querySelector(`[data-r="${i}"][data-f=d]`),am=sc.querySelector(`[data-r="${i}"][data-f=a]`),rs=sc.querySelector(`[data-rs="${i}"]`);
+      rows.forEach((r,i)=>{const da=sc.querySelector(`[data-r="${i}"][data-f=d]`),am=sc.querySelector(`[data-r="${i}"][data-f=a]`),rs=sc.querySelector(`[data-rs="${i}"]`);fixDates(sc);
         if(document.activeElement!==da)da.value=r.d;if(document.activeElement!==am)am.value=r.a;da.classList.toggle('ed',r.edd);am.classList.toggle('ed',r.ea);rs.style.visibility=r.ea||r.edd?'visible':'hidden'});
       const sum=r2(rows.reduce((s,r)=>s+r.a,0)),diff=r2(fin-sum),cl=b.querySelector('#calc');
       cl.innerHTML=`<span>المبلغ المقسط: <b class="num">${money(fin)}</b></span><span>عدد الأقساط: <b class="num">${rows.length.toLocaleString('ar-EG')}</b></span><span>مجموع الأقساط: <b class="num">${money(sum)}</b></span>${Math.abs(diff)>0.009?`<span class="diff">الفرق: <b class="num diff">${money(diff)}</b></span>`:''}${num('price')?`<span>الفرق عن الكاش: <b class="num">${money(num('total')-num('price'))}</b></span>`:''}`};
