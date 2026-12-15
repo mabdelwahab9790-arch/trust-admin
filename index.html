@@ -731,16 +731,18 @@ function devicesView(){
     .sort((a,b)=>a.k.bought.localeCompare(b.k.bought)||a.k.created-b.k.created);
   const years=[...new Set(all.map(r=>r.k.bought.slice(0,4)))];if(!years.length)years.push(SALES_FROM.slice(0,4));
   const cy=today().slice(0,4),yr=years.includes(S.sy)?S.sy:years.includes(cy)?cy:(years.filter(y=>y<=cy).pop()||years[0]);
-  const yAll=all.filter(r=>r.k.bought.slice(0,4)===yr);yAll.forEach((r,i)=>r.sn=i+1);
-  const ytabs=`<div class="rtabs" role="group" aria-label="السنة" style="margin-top:14px">${years.map(y=>`<button class="rtab${y===yr?' on':''}" data-sy="${y}" aria-pressed="${y===yr}">${N(+y).replace(/٬/g,'')}</button>`).join('')}</div>`;
+  const rg=!!(S.sf||S.st),yAll=rg?all.filter(r=>(!S.sf||r.k.bought>=S.sf)&&(!S.st||r.k.bought<=S.st)):all.filter(r=>r.k.bought.slice(0,4)===yr);yAll.forEach((r,i)=>r.sn=i+1);
+  const lbl=rg?`${S.sf?'من '+fmtD(S.sf):''}${S.sf&&S.st?' ':''}${S.st?'إلى '+fmtD(S.st):''}`:N(+yr).replace(/٬/g,'');
+  const rbar=`<div class="bar" style="margin:12px 0 0"><span class="mut">فترة محددة:</span><label style="display:flex;align-items:center;gap:6px">من <input type="date" id="sf" value="${esc(S.sf||'')}" style="min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:10px"></label><label style="display:flex;align-items:center;gap:6px">إلى <input type="date" id="st" value="${esc(S.st||'')}" style="min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:10px"></label>${rg?'<button class="btn s" data-a="clrRange">مسح الفترة</button>':''}</div>`;
+  const ytabs=`<div class="rtabs" role="group" aria-label="السنة" style="margin-top:14px">${years.map(y=>`<button class="rtab${!rg&&y===yr?' on':''}" data-sy="${y}" aria-pressed="${!rg&&y===yr}">${N(+y).replace(/٬/g,'')}</button>`).join('')}</div>`;
   const rows=yAll.filter(r=>!q||[r.k.no,r.c.name,r.c.code,r.k.item,r.k.bplace].some(v=>String(v||'').toLowerCase().includes(q)));
   const known=rows.filter(r=>r.buy!=null),sb_=rows.reduce((s,r)=>s+r.sell,0),bb=known.reduce((s,r)=>s+r.buy,0),pp=known.reduce((s,r)=>s+r.profit,0),miss=rows.length-known.length;
-  return `${ytabs}<div class="cards"><div class="cd"><small>عدد المبيعات ${N(+yr).replace(/٬/g,'')}</small><b>${N(rows.length)}</b></div><div class="cd"><small>إجمالي سعر البيع</small><b>${money(sb_)}</b></div>
+  return `${ytabs}${rbar}<div class="cards"><div class="cd"><small>عدد المبيعات ${lbl}</small><b>${N(rows.length)}</b></div><div class="cd"><small>إجمالي سعر البيع</small><b>${money(sb_)}</b></div>
    <div class="cd"><small>إجمالي سعر الشراء</small><b>${money(bb)}</b>${miss?`<small>${N(miss)} جهاز من غير سعر شراء</small>`:''}</div><div class="cd blue"><small>إجمالي الربح</small><b>${money(pp)}</b>${miss?'<small>للأجهزة اللي ليها سعر شراء بس</small>':''}</div></div>
   <div class="bar"><input id="q" type="search" placeholder="ابحث برقم العقد أو اسم العميل أو الجهاز أو مكان الشراء" value="${esc(S.q)}" aria-label="بحث"></div>
   ${rows.length?`<div class="scroll"><table class="ledger stack"><thead><tr><th>م</th><th>تاريخ الشراء</th><th>رقم العقد</th><th>العميل</th><th>الجهاز</th><th>مكان الشراء</th><th class="r">سعر الشراء</th><th class="r">سعر البيع</th><th class="r">الربح</th><th></th></tr></thead><tbody>
   ${rows.map(r=>`<tr><td class="num"><b>${N(r.sn)}</b></td><td class="num">${fmtD(r.k.bought)}</td><td class="num"><bdi dir="ltr">${esc(r.k.no)}</bdi></td><td><b>${esc(r.c.name||'')}</b></td><td>${esc(r.k.item||'—')}</td><td>${esc(r.k.bplace||'—')}</td><td class="r num">${r.buy==null?'<span class="mut">—</span>':money(r.buy)}</td><td class="r num">${money(r.sell)}</td><td class="r num">${r.profit==null?'<span class="mut">—</span>':`<b style="color:${r.profit<0?'var(--red)':'var(--pr)'}">${money(r.profit)}</b>`}</td><td><button class="btn s" data-dk="${esc(r.k.id)}">تعديل</button></td></tr>`).join('')}
-  </tbody></table></div>`:yAll.length?'<p class="mut">لا توجد نتائج للبحث.</p>':`<div class="empty" style="margin-top:12px"><h3>مفيش مبيعات في ${N(+yr).replace(/٬/g,'')} لسه</h3><p>القائمة بتسجل العقود اللي تاريخ شرائها من ${fmtD(SALES_FROM)} وبعده.</p></div>`}
+  </tbody></table></div>`:yAll.length?'<p class="mut">لا توجد نتائج للبحث.</p>':`<div class="empty" style="margin-top:12px"><h3>${rg?'مفيش مبيعات في الفترة دي':`مفيش مبيعات في ${lbl} لسه`}</h3><p>القائمة بتسجل العقود اللي تاريخ شرائها من ${fmtD(SALES_FROM)} وبعده.</p></div>`}
   <p class="mut" style="font-size:13px">سعر البيع = الإجمالي اللي العميل هيدفعه (المقدم + الأقساط). الربح = سعر البيع − سعر الشراء. اضغط "تعديل" عشان تكتب مكان وسعر الشراء لأي جهاز. القائمة بتبدأ من ${fmtD(SALES_FROM)}.</p>`}
 
 function devForm(k){const c=custOf(k);
@@ -763,7 +765,8 @@ document.addEventListener('click',e=>{
   if(t.dataset.a==='online')return onlineList();
   if(t.dataset.gk){const k=S.contracts.find(x=>x.id===t.dataset.gk);if(k){S.tab='list';S.cur=k.cid;S.curK=k.id;S.openK=k.id;render();scrollTo(0,0)}return}
   if(t.dataset.dk){const k=S.contracts.find(x=>x.id===t.dataset.dk);if(k)devForm(k);return}
-  if(t.dataset.sy){S.sy=t.dataset.sy;render();return}
+  if(t.dataset.sy){S.sy=t.dataset.sy;S.sf=S.st='';render();return}
+  if(t.dataset.a==='clrRange'){S.sf=S.st='';render();return}
   if(t.dataset.rt){S.rt=t.dataset.rt;render();return}
   if(t.dataset.rep)return repList(t.dataset.rep);
   const a=t.dataset.a;
@@ -788,6 +791,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.undo){const k=K(t.dataset.undo),j=+t.dataset.i;S.openK=k.id;setInstPaid(k.inst[j].id,r2(logged(k)[j]||0))}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr[data-open]')){S.cur=e.target.dataset.open;render()}});
+document.addEventListener('change',e=>{if(e.target.id==='sf'||e.target.id==='st'){S[e.target.id]=e.target.value;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;S.focusQ=true;render();S.focusQ=false}});
 
 /* ---------- auth & load ---------- */
