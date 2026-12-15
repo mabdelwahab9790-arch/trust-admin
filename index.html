@@ -274,7 +274,6 @@ function shrinkImg(file,max=480){return new Promise((res,rej)=>{const u=URL.crea
   cv.toBlob(b=>{if(b&&b.type==='image/webp')return res(b);cv.toBlob(j=>j?res(j):rej(new Error('تعذر تجهيز الصورة')),'image/jpeg',.8)},'image/webp',.8)};
   im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('الملف ده مش صورة'))};im.src=u})}
 const saveContract=(o,inst,img)=>act(async()=>{const {error}=await sb.rpc('admin_save_contract',{p_id:o.id,p_customer:o.cid,p_no:o.no,p_item:o.item||'',p_ben:o.ben||'',p_price:o.price||0,p_down:o.down||0,p_notes:o.notes||'',p_purchase:o.bought||null,p_inst:inst?inst.map(i=>({n:i.n,due:i.due,amount:i.amount})):null});if(error)throw error;
-  {const {error:eb}=await sb.from('contracts').update({buy_place:o.bplace||null,buy_price:o.bprice}).eq('id',o.id);if(eb)throw eb}
   if(img&&(img.blob||img.remove||img.url)){const old=(S.contracts.find(x=>x.id===o.id)||{}).img||'';let url=null;
     if(img.blob){const path=o.id+'/'+Date.now()+(img.blob.type==='image/webp'?'.webp':'.jpg');const {error:e1}=await sb.storage.from('products').upload(path,img.blob,{contentType:img.blob.type,upsert:false});if(e1)throw e1;url=sb.storage.from('products').getPublicUrl(path).data.publicUrl}else if(img.url)url=img.url;
     const {error:e2}=await sb.from('contracts').update({image_url:url}).eq('id',o.id);if(e2)throw e2;if(old&&old!==url)await rmImgs([old])}},'تم حفظ العقد');
@@ -572,8 +571,6 @@ function kForm(c,k){
    <label>الصنف / البيان<input name="item" value="${esc(e.item)}" placeholder="مثال: ثلاجة 16 قدم"></label>
    <label>تاريخ الشراء<input name="bought" type="date" value="${esc(k?(k.bought||''):today())}"></label>
    <label>سعر الكاش<input name="price" type="number" min="0" step="any" value="${esc(e.price||'')}"></label>
-   <label>مكان الشراء<input name="bplace" value="${esc(e.bplace||'')}" placeholder="اشتريت الجهاز منين"></label>
-   <label>سعر الشراء<input name="bprice" type="number" min="0" step="any" value="${esc(e.bprice==null?'':e.bprice)}" placeholder="اشتريته بكام"></label>
    <label><b style="color:var(--ink)">الإجمالي *</b> <small id="autoT" class="blue" style="display:none">بيتحسب تلقائي</small><input name="total" type="number" min="0" step="any" required value="${esc(e.total)}" ${dis}></label>
    <label>المقدم<input name="down" type="number" min="0" step="any" value="${esc(e.down||'')}" placeholder="0" ${dis}></label>
    <label>عدد الأقساط<input name="months" type="number" min="1" max="120" step="1" value="${esc(e.months)}" placeholder="12" ${dis}></label>
@@ -622,7 +619,7 @@ function kForm(c,k){
     f.addEventListener('click',ev=>{const r=ev.target.closest('[data-rs]');if(r){delete ov[+r.dataset.rs];draw()}});
     draw();
     f.onsubmit=ev=>{ev.preventDefault();const err=b.querySelector('#err');
-      const o={...(k||{}),id:k?k.id:uid(),cid:c.id,no:val(b,'no')||auto,item:val(b,'item'),price:num('price'),ben:val(b,'ben'),notes:val(b,'notes'),bought:val(b,'bought'),bplace:val(b,'bplace'),bprice:val(b,'bprice')===''?null:num('bprice'),created:k?.created||Date.now()};
+      const o={...(k||{}),id:k?k.id:uid(),cid:c.id,no:val(b,'no')||auto,item:val(b,'item'),price:num('price'),ben:val(b,'ben'),notes:val(b,'notes'),bought:val(b,'bought'),created:k?.created||Date.now()};
       delete o.rate;
       if(S.contracts.some(x=>x.no===o.no&&x.id!==o.id)){err.textContent='رقم العقد مستخدم قبل كده';return}
       if(!paidAny){const t=num('total'),d=num('down');
@@ -631,7 +628,7 @@ function kForm(c,k){
         if(rows.some(r=>r.a<0)){err.textContent='فيه قسط بمبلغ بالسالب — راجع المبالغ اللي عدلتها';return}
         if(Math.abs(sum-fin)>0.009){err.textContent=`مجموع الأقساط (${money(sum)}) لازم يساوي الإجمالي ناقص المقدم (${money(fin)})`;return}
         Object.assign(o,{total:t,down:d,inst:rows.map((r,i)=>({n:i+1,due:r.d,amount:r.a,paid:0,pd:''}))})}
-      close();saveContract(o,paidAny?null:o.inst,img).then(ok=>{if(ok&&S.tab==='devices'&&!S.cur)return;if(ok){S.openK=o.id;S.curK=o.id;S.cur=c.id;S.tab='list';render()}});
+      close();saveContract(o,paidAny?null:o.inst,img).then(ok=>{if(ok){S.openK=o.id;S.curK=o.id;S.cur=c.id;S.tab='list';render()}});
     }});
 }
 
@@ -739,7 +736,15 @@ function devicesView(){
   ${rows.length?`<div class="scroll"><table class="ledger stack"><thead><tr><th>رقم العقد</th><th>العميل</th><th>الجهاز</th><th>مكان الشراء</th><th class="r">سعر الشراء</th><th class="r">سعر البيع</th><th class="r">الربح</th><th></th></tr></thead><tbody>
   ${rows.map(r=>`<tr><td class="num"><bdi dir="ltr">${esc(r.k.no)}</bdi></td><td><b>${esc(r.c.name||'')}</b></td><td>${esc(r.k.item||'—')}</td><td>${esc(r.k.bplace||'—')}</td><td class="r num">${r.buy==null?'<span class="mut">—</span>':money(r.buy)}</td><td class="r num">${money(r.sell)}</td><td class="r num">${r.profit==null?'<span class="mut">—</span>':`<b style="color:${r.profit<0?'var(--red)':'var(--pr)'}">${money(r.profit)}</b>`}</td><td><button class="btn s" data-dk="${esc(r.k.id)}">تعديل</button></td></tr>`).join('')}
   </tbody></table></div>`:'<p class="mut">لا توجد نتائج للبحث.</p>'}
-  <p class="mut" style="font-size:13px">سعر البيع = الإجمالي اللي العميل هيدفعه (المقدم + الأقساط). الربح = سعر البيع − سعر الشراء. اضغط "تعديل" عشان تكتب مكان وسعر الشراء.</p>`}
+  <p class="mut" style="font-size:13px">سعر البيع = الإجمالي اللي العميل هيدفعه (المقدم + الأقساط). الربح = سعر البيع − سعر الشراء. اضغط "تعديل" عشان تكتب مكان وسعر الشراء لأي جهاز.</p>`}
+
+function devForm(k){const c=custOf(k);
+  open(`<h3>بيانات شراء الجهاز <small class="mut" style="font-size:15px">— <bdi dir="ltr">${esc(k.no)}</bdi> · ${esc(c.name||'')}</small></h3><p class="mut" style="margin-top:-6px">${esc(k.item||'')}</p><form id="f"><div class="grid">
+   <label>مكان الشراء<input name="bplace" value="${esc(k.bplace)}" placeholder="اشتريت الجهاز منين"></label>
+   <label>سعر الشراء<input name="bprice" type="number" min="0" step="any" value="${k.bprice==null?'':esc(k.bprice)}" placeholder="اشتريته بكام"></label></div>
+   <div class="foot"><button class="btn p">حفظ</button><button type="button" class="btn" data-x>إلغاء</button></div></form>`,b=>{
+    b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();const pl=val(b,'bplace'),pr=val(b,'bprice');close();
+      act(async()=>{const {error}=await sb.from('contracts').update({buy_place:pl||null,buy_price:pr===''?null:+pr}).eq('id',k.id);if(error)throw error},'تم الحفظ')}})}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
@@ -752,7 +757,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.a==='pickK')return pickK();
   if(t.dataset.a==='online')return onlineList();
   if(t.dataset.gk){const k=S.contracts.find(x=>x.id===t.dataset.gk);if(k){S.tab='list';S.cur=k.cid;S.curK=k.id;S.openK=k.id;render();scrollTo(0,0)}return}
-  if(t.dataset.dk){const k=S.contracts.find(x=>x.id===t.dataset.dk);if(k){const c=custOf(k);kForm(c,k)}return}
+  if(t.dataset.dk){const k=S.contracts.find(x=>x.id===t.dataset.dk);if(k)devForm(k);return}
   if(t.dataset.rt){S.rt=t.dataset.rt;render();return}
   if(t.dataset.rep)return repList(t.dataset.rep);
   const a=t.dataset.a;
