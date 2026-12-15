@@ -726,7 +726,7 @@ function accView(){
   return `<h2 style="margin-top:8px;font-size:clamp(24px,3.4vw,32px)">الحسابات</h2><div class="rtabs" role="group" aria-label="أقسام الحسابات"><button class="rtab on" aria-pressed="true">المبيعات</button></div>${devicesView()}`}
 function devicesView(){
   const q=S.q.trim().toLowerCase();
-  const SALES_FROM='2027-01-01';
+  const SALES_FROM='2026-01-01';
   const all=S.contracts.filter(k=>k.bought&&k.bought>=SALES_FROM).map(k=>{const c=custOf(k),sell=r2((k.inst||[]).reduce((s,i)=>s+i.amount,0)+(+k.down||0));return {k,c,sell,buy:k.bprice,profit:k.bprice==null?null:r2(sell-k.bprice)}})
     .sort((a,b)=>a.k.bought.localeCompare(b.k.bought)||a.k.created-b.k.created);
   const years=[...new Set(all.map(r=>r.k.bought.slice(0,4)))];if(!years.length)years.push(SALES_FROM.slice(0,4));
