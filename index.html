@@ -412,7 +412,7 @@ function loginStats(){const now=Date.now(),cs=S.customers,inD=n=>cs.filter(c=>c.
   return {ever:cs.filter(c=>c.last).length,d7:inD(7),d30:inD(30),push:cs.filter(c=>S.pushC&&S.pushC.has(c.id)).length,pin:cs.filter(c=>c.hasPin).length}}
 function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.paid/t.val*100):0;const rt=S.rt||'cust';
   const lateC=S.customers.filter(c=>cStats(c).lateN>0).length,noK=S.customers.filter(c=>!S.contracts.some(k=>k.cid===c.id)).length;
-  const tabs=[['cust','العملاء'],['fin','المالية'],['dev','الأجهزة'],['app','التطبيق']].map(([id,l])=>`<button class="rtab${rt===id?' on':''}" data-rt="${id}" aria-pressed="${rt===id}">${l}</button>`).join('');
+  const tabs=[['cust','العملاء'],['fin','المالية'],['dev','المبيعات'],['app','التطبيق']].map(([id,l])=>`<button class="rtab${rt===id?' on':''}" data-rt="${id}" aria-pressed="${rt===id}">${l}</button>`).join('');
   const body=rt==='dev'?devicesView():rt==='fin'?`<div class="cards">
    <button class="cd" data-rep="val"><small>إجمالي قيمة العقود</small><b>${money(t.val)}</b></button>
    <button class="cd blue" data-rep="paid"><small>إجمالي المحصّل</small><b>${money(t.paid)}</b></button>
@@ -723,17 +723,18 @@ function payForm(k0,idx,ep){
 
 function devicesView(){
   const q=S.q.trim().toLowerCase();
-  const all=S.contracts.map(k=>{const c=custOf(k),sell=r2((k.inst||[]).reduce((s,i)=>s+i.amount,0)+(+k.down||0));return {k,c,sell,buy:k.bprice,profit:k.bprice==null?null:r2(sell-k.bprice)}})
+  const SALES_FROM='2027-01-01';
+  const all=S.contracts.filter(k=>k.bought&&k.bought>=SALES_FROM).map(k=>{const c=custOf(k),sell=r2((k.inst||[]).reduce((s,i)=>s+i.amount,0)+(+k.down||0));return {k,c,sell,buy:k.bprice,profit:k.bprice==null?null:r2(sell-k.bprice)}})
     .sort((a,b)=>(b.k.bought||'').localeCompare(a.k.bought||'')||b.k.created-a.k.created);
   const rows=all.filter(r=>!q||[r.k.no,r.c.name,r.c.code,r.k.item,r.k.bplace].some(v=>String(v||'').toLowerCase().includes(q)));
   const known=rows.filter(r=>r.buy!=null),sb_=rows.reduce((s,r)=>s+r.sell,0),bb=known.reduce((s,r)=>s+r.buy,0),pp=known.reduce((s,r)=>s+r.profit,0),miss=rows.length-known.length;
-  return `<div class="cards"><div class="cd"><small>عدد الأجهزة</small><b>${N(rows.length)}</b></div><div class="cd"><small>إجمالي سعر البيع</small><b>${money(sb_)}</b></div>
+  return `<div class="cards"><div class="cd"><small>عدد المبيعات</small><b>${N(rows.length)}</b></div><div class="cd"><small>إجمالي سعر البيع</small><b>${money(sb_)}</b></div>
    <div class="cd"><small>إجمالي سعر الشراء</small><b>${money(bb)}</b>${miss?`<small>${N(miss)} جهاز من غير سعر شراء</small>`:''}</div><div class="cd blue"><small>إجمالي الربح</small><b>${money(pp)}</b>${miss?'<small>للأجهزة اللي ليها سعر شراء بس</small>':''}</div></div>
   <div class="bar"><input id="q" type="search" placeholder="ابحث برقم العقد أو اسم العميل أو الجهاز أو مكان الشراء" value="${esc(S.q)}" aria-label="بحث"></div>
-  ${rows.length?`<div class="scroll"><table class="ledger stack"><thead><tr><th>رقم العقد</th><th>العميل</th><th>الجهاز</th><th>مكان الشراء</th><th class="r">سعر الشراء</th><th class="r">سعر البيع</th><th class="r">الربح</th><th></th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td class="num"><bdi dir="ltr">${esc(r.k.no)}</bdi></td><td><b>${esc(r.c.name||'')}</b></td><td>${esc(r.k.item||'—')}</td><td>${esc(r.k.bplace||'—')}</td><td class="r num">${r.buy==null?'<span class="mut">—</span>':money(r.buy)}</td><td class="r num">${money(r.sell)}</td><td class="r num">${r.profit==null?'<span class="mut">—</span>':`<b style="color:${r.profit<0?'var(--red)':'var(--pr)'}">${money(r.profit)}</b>`}</td><td><button class="btn s" data-dk="${esc(r.k.id)}">تعديل</button></td></tr>`).join('')}
-  </tbody></table></div>`:'<p class="mut">لا توجد نتائج للبحث.</p>'}
-  <p class="mut" style="font-size:13px">سعر البيع = الإجمالي اللي العميل هيدفعه (المقدم + الأقساط). الربح = سعر البيع − سعر الشراء. اضغط "تعديل" عشان تكتب مكان وسعر الشراء لأي جهاز.</p>`}
+  ${rows.length?`<div class="scroll"><table class="ledger stack"><thead><tr><th>تاريخ الشراء</th><th>رقم العقد</th><th>العميل</th><th>الجهاز</th><th>مكان الشراء</th><th class="r">سعر الشراء</th><th class="r">سعر البيع</th><th class="r">الربح</th><th></th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td class="num">${fmtD(r.k.bought)}</td><td class="num"><bdi dir="ltr">${esc(r.k.no)}</bdi></td><td><b>${esc(r.c.name||'')}</b></td><td>${esc(r.k.item||'—')}</td><td>${esc(r.k.bplace||'—')}</td><td class="r num">${r.buy==null?'<span class="mut">—</span>':money(r.buy)}</td><td class="r num">${money(r.sell)}</td><td class="r num">${r.profit==null?'<span class="mut">—</span>':`<b style="color:${r.profit<0?'var(--red)':'var(--pr)'}">${money(r.profit)}</b>`}</td><td><button class="btn s" data-dk="${esc(r.k.id)}">تعديل</button></td></tr>`).join('')}
+  </tbody></table></div>`:all.length?'<p class="mut">لا توجد نتائج للبحث.</p>':`<div class="empty" style="margin-top:12px"><h3>مفيش مبيعات لسه</h3><p>القائمة بتسجل العقود اللي تاريخ شرائها من ${fmtD(SALES_FROM)} وبعده.</p></div>`}
+  <p class="mut" style="font-size:13px">سعر البيع = الإجمالي اللي العميل هيدفعه (المقدم + الأقساط). الربح = سعر البيع − سعر الشراء. اضغط "تعديل" عشان تكتب مكان وسعر الشراء لأي جهاز. القائمة بتبدأ من ${fmtD(SALES_FROM)}.</p>`}
 
 function devForm(k){const c=custOf(k);
   open(`<h3>بيانات شراء الجهاز <small class="mut" style="font-size:15px">— <bdi dir="ltr">${esc(k.no)}</bdi> · ${esc(c.name||'')}</small></h3><p class="mut" style="margin-top:-6px">${esc(k.item||'')}</p><form id="f"><div class="grid">
