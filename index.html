@@ -744,7 +744,7 @@ function devicesView(){
    <div class="cd"><small>إجمالي سعر الشراء</small><b>${money(bb)}</b>${miss?`<small>${N(miss)} جهاز من غير سعر شراء</small>`:''}</div><div class="cd blue"><small>إجمالي الربح</small><b>${money(pp)}</b>${bb?`<small>نسبة الربح ${pct(pp/bb)}</small>`:''}${miss?'<small>للأجهزة اللي ليها سعر شراء بس</small>':''}</div></div>
   <div class="bar"><input id="q" type="search" placeholder="ابحث برقم العقد أو اسم العميل أو الجهاز أو مكان الشراء" value="${esc(S.q)}" aria-label="بحث"></div>
   ${rows.length?`<div class="scroll"><table class="ledger stack"><thead><tr><th>م</th><th>تاريخ الشراء</th><th>رقم العقد</th><th>العميل</th><th>الجهاز</th><th>مكان الشراء</th><th class="r">سعر الشراء</th><th class="r">سعر البيع</th><th class="r">الربح</th><th class="r">النسبة</th><th></th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td class="num"><b>${N(r.sn)}</b></td><td class="num">${fmtD(r.k.bought)}</td><td class="num"><bdi dir="ltr">${esc(r.k.no)}</bdi></td><td><b>${esc(r.c.name||'')}</b></td><td>${esc(r.k.item||'—')}</td><td>${esc(r.k.bplace||'—')}</td><td class="r num">${r.buy==null?'<span class="mut">—</span>':money(r.buy)}</td><td class="r num">${money(r.sell)}</td><td class="r num">${r.profit==null?'<span class="mut">—</span>':`<b style="color:${r.profit<0?'var(--red)':'var(--pr)'}">${money(r.profit)}</b>`}</td><td class="r num">${r.profit==null||!r.buy?'<span class="mut">—</span>':pct(r.profit/r.buy)}</td><td><button class="btn s" data-dk="${esc(r.k.id)}">تعديل</button></td></tr>`).join('')}
+  ${rows.map(r=>`<tr><td class="num"><b>${N(r.sn)}</b></td><td class="num">${fmtD(r.k.bought)}</td><td class="num"><bdi dir="ltr">${esc(r.k.no)}</bdi></td><td><b>${esc(r.c.name||'')}</b></td><td>${esc(r.k.item||'—')}</td><td>${esc(r.k.bplace||'—')}</td><td class="r num">${r.buy==null?'<span class="mut">—</span>':money(r.buy)}</td><td class="r num">${money(r.sell)}</td><td class="r num">${r.profit==null?'<span class="mut">—</span>':`<b style="color:${r.profit<0?'var(--red)':'var(--pr)'}">${money(r.profit)}</b>`}</td><td class="r num">${r.profit==null||!r.buy?'<span class="mut">—</span>':pct(r.profit/r.buy)}</td><td><button class="btn s" data-sk="${esc(r.k.id)}">تعديل</button></td></tr>`).join('')}
   </tbody></table></div>`:yAll.length?'<p class="mut">لا توجد نتائج للبحث.</p>':`<div class="empty" style="margin-top:12px"><h3>${rg?'مفيش مبيعات في الفترة دي':`مفيش مبيعات في ${lbl} لسه`}</h3><p>القائمة بتسجل العقود اللي تاريخ شرائها من ${fmtD(SALES_FROM)} وبعده.</p></div>`}
   <p class="mut" style="font-size:13px">سعر البيع = الإجمالي اللي العميل هيدفعه (المقدم + الأقساط). الربح = سعر البيع − سعر الشراء. النسبة = الربح ÷ سعر الشراء. اضغط "تعديل" عشان تكتب مكان وسعر الشراء لأي جهاز. القائمة بتبدأ من ${fmtD(SALES_FROM)}.</p>`}
 
@@ -767,7 +767,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.a==='pickK')return pickK();
   if(t.dataset.a==='online')return onlineList();
   if(t.dataset.gk){const k=S.contracts.find(x=>x.id===t.dataset.gk);if(k){S.tab='list';S.cur=k.cid;S.curK=k.id;S.openK=k.id;render();scrollTo(0,0)}return}
-  if(t.dataset.dk){const k=S.contracts.find(x=>x.id===t.dataset.dk);if(k)devForm(k);return}
+  if(t.dataset.sk){const k=S.contracts.find(x=>x.id===t.dataset.sk);if(k)devForm(k);return}
   if(t.dataset.sy){S.sy=t.dataset.sy;S.sf=S.st='';render();return}
   if(t.dataset.a==='clrRange'){S.sf=S.st='';render();return}
   if(t.dataset.rt){S.rt=t.dataset.rt;render();return}
