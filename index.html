@@ -373,7 +373,7 @@ function home(){const t=totals();
    <button class="hb pri" data-a="newCust">${IC.user}<b>عميل جديد</b><small>إضافة عميل بكود جديد</small></button>
    <button class="hb pri" data-a="pickK">${IC.doc}<b>عقد جديد</b><small>لعميل موجود</small></button>
    <button class="hb" data-go="list">${IC.users}<b>العملاء</b><small>${N(t.cust)} عميل</small></button>
-   <button class="hb" data-go="month">${IC.cal}<b>مستحق هذا الشهر</b><small>${t.monN?`${N(t.monN)} قسط — ${money(t.mon)}`:'مفيش أقساط'}</small></button>
+   <button class="hb" data-go="month">${IC.cal}<b>مستحق الشهر الحالي</b><small>${t.monN?`${N(t.monN)} قسط — ${money(t.mon)}`:'مفيش أقساط'}</small></button>
    <button class="hb" data-go="acc">${IC.calc}<b>الحسابات</b><small>المبيعات والأرباح</small></button>
    <button class="hb" data-go="stats">${IC.chart}<b>التقارير</b><small>أرقام الدفتر كله</small></button>
    <button class="hb wide" data-go="offers">${IC.gift}<b>العروض</b><small>${N((S.offers||[]).filter(o=>o.active).length)} عرض ظاهر للعملاء</small></button></div></div>`}
@@ -419,7 +419,7 @@ function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.pa
    <button class="cd blue" data-rep="paid"><small>إجمالي المحصّل</small><b>${money(t.paid)}</b></button>
    <button class="cd" data-rep="rem"><small>إجمالي المتبقي</small><b>${money(t.rem)}</b></button>
    <button class="cd red" data-rep="late"><small>المتأخرات</small><b>${money(t.late)}</b><small>${N(t.lateN)} قسط</small></button>
-   <button class="cd" data-rep="mon"><small>مستحق هذا الشهر</small><b>${money(t.mon)}</b><small>${N(t.monN)} قسط</small></button></div>
+   <button class="cd" data-rep="mon"><small>مستحق الشهر الحالي</small><b>${money(t.mon)}</b><small>${N(t.monN)} قسط</small></button></div>
   <button class="cd" data-rep="pct" style="margin-top:14px;width:100%"><small>نسبة التحصيل من قيمة العقود: <b style="display:inline;font-size:18px">${N(pct)}٪</b></small><div class="prog" style="margin:10px 0 0"><i style="width:${pct}%"></i></div></button>`
   :rt==='app'?`<div class="cards">
    ${(()=>{const on=onlineNow().length;return `<button class="cd${on?' live':''}" data-a="online" title="عرض الأسماء"><small>نشط الآن</small><b>${N(on)}</b><small>${on?'فاتحين التطبيق دلوقتي · اضغط للأسماء':'مفيش حد فاتح دلوقتي'}</small></button>`})()}
