@@ -315,6 +315,7 @@ function totals(){
   return t}
 const N=n=>n.toLocaleString('ar-EG');
 const IC={
+  calc:'<svg viewBox="0 0 48 48"><rect x="9" y="4" width="30" height="40" rx="3"/><rect x="14" y="9" width="20" height="8"/><path d="M16 25h2M23 25h2M30 25h2M16 31h2M23 31h2M30 31h2M16 37h2M23 37h2M30 37h2"/></svg>',
   user:'<svg viewBox="0 0 48 48"><circle cx="20" cy="16" r="8"/><path d="M5 41c1-8 7-13 15-13s14 5 15 13"/><path d="M38 14v12M32 20h12"/></svg>',
   doc:'<svg viewBox="0 0 48 48"><path d="M10 4h20l9 9v31H10z"/><path d="M30 4v9h9"/><path d="M24 22v14M17 29h14"/></svg>',
   chart:'<svg viewBox="0 0 48 48"><path d="M6 42h36"/><rect x="9" y="24" width="7" height="14"/><rect x="21" y="14" width="7" height="24"/><rect x="33" y="6" width="7" height="32"/></svg>',
@@ -373,7 +374,7 @@ function home(){const t=totals();
    <button class="hb pri" data-a="pickK">${IC.doc}<b>عقد جديد</b><small>لعميل موجود</small></button>
    <button class="hb" data-go="stats">${IC.chart}<b>التقارير</b><small>أرقام الدفتر كله</small></button>
    <button class="hb" data-go="list">${IC.users}<b>العملاء</b><small>${N(t.cust)} عميل</small></button>
-   <button class="hb ${t.lateN?'warn':''}" data-go="late">${IC.late}<b>المتأخرات</b><small>${t.lateN?`${N(t.lateN)} قسط — ${money(t.late)}`:'مفيش متأخرات'}</small></button>
+   <button class="hb" data-go="acc">${IC.calc}<b>الحسابات</b><small>المبيعات والأرباح</small></button>
    <button class="hb" data-go="month">${IC.cal}<b>مستحق هذا الشهر</b><small>${t.monN?`${N(t.monN)} قسط — ${money(t.mon)}`:'مفيش أقساط'}</small></button>
    <button class="hb wide" data-go="offers">${IC.gift}<b>العروض</b><small>${N((S.offers||[]).filter(o=>o.active).length)} عرض ظاهر للعملاء</small></button></div></div>`}
 function repList(key){
@@ -412,8 +413,8 @@ function loginStats(){const now=Date.now(),cs=S.customers,inD=n=>cs.filter(c=>c.
   return {ever:cs.filter(c=>c.last).length,d7:inD(7),d30:inD(30),push:cs.filter(c=>S.pushC&&S.pushC.has(c.id)).length,pin:cs.filter(c=>c.hasPin).length}}
 function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.paid/t.val*100):0;const rt=S.rt||'cust';
   const lateC=S.customers.filter(c=>cStats(c).lateN>0).length,noK=S.customers.filter(c=>!S.contracts.some(k=>k.cid===c.id)).length;
-  const tabs=[['cust','العملاء'],['fin','المالية'],['dev','المبيعات'],['app','التطبيق']].map(([id,l])=>`<button class="rtab${rt===id?' on':''}" data-rt="${id}" aria-pressed="${rt===id}">${l}</button>`).join('');
-  const body=rt==='dev'?devicesView():rt==='fin'?`<div class="cards">
+  const tabs=[['cust','العملاء'],['fin','المالية'],['app','التطبيق']].map(([id,l])=>`<button class="rtab${rt===id?' on':''}" data-rt="${id}" aria-pressed="${rt===id}">${l}</button>`).join('');
+  const body=rt==='fin'?`<div class="cards">
    <button class="cd" data-rep="val"><small>إجمالي قيمة العقود</small><b>${money(t.val)}</b></button>
    <button class="cd blue" data-rep="paid"><small>إجمالي المحصّل</small><b>${money(t.paid)}</b></button>
    <button class="cd" data-rep="rem"><small>إجمالي المتبقي</small><b>${money(t.rem)}</b></button>
@@ -440,7 +441,7 @@ function render(){
   $('#note').innerHTML=S.mode==='local'?'<p class="mode">البيانات محفوظة في هذا المتصفح فقط لأن قاعدة البيانات غير متاحة في هذا العرض.</p>':'';
   if(S.cur&&!S.customers.find(c=>c.id===S.cur))S.cur=null;
   const back='<button class="back" data-a="home">→ الرئيسية</button>';
-  $('#view').innerHTML=S.cur?detail(S.customers.find(c=>c.id===S.cur)):S.tab==='home'?home():back+(S.tab==='late'?dueList(true):S.tab==='month'?dueList(false):S.tab==='stats'?stats():S.tab==='offers'?offersView():list());
+  $('#view').innerHTML=S.cur?detail(S.customers.find(c=>c.id===S.cur)):S.tab==='home'?home():back+(S.tab==='late'?dueList(true):S.tab==='month'?dueList(false):S.tab==='stats'?stats():S.tab==='offers'?offersView():S.tab==='acc'?accView():list());
   navSync();
   const q=$('#q');if(q&&document.activeElement!==q&&S.focusQ){q.focus();q.setSelectionRange(q.value.length,q.value.length)}
 }
@@ -721,6 +722,8 @@ function payForm(k0,idx,ep){
     }});
 }
 
+function accView(){
+  return `<h2 style="margin-top:8px;font-size:clamp(24px,3.4vw,32px)">الحسابات</h2><div class="rtabs" role="group" aria-label="أقسام الحسابات"><button class="rtab on" aria-pressed="true">المبيعات</button></div>${devicesView()}`}
 function devicesView(){
   const q=S.q.trim().toLowerCase();
   const SALES_FROM='2027-01-01';
