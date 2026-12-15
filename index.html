@@ -252,6 +252,7 @@ async function reload(){
     fetchAll('payments','id,contract_id,d,amount,note,alloc,created_at','created_at'),
     fetchAll('offers','id,image_url,title,sort,active,created_at','sort'),
     fetchAll('push_subscriptions','id,customer_id,created_at','created_at')]);
+  try{S.cash=(await fetchAll('cash_moves','id,d,dir,cat,amount,note,created_at','d')).map(m=>({id:m.id,d:m.d,dir:m.dir,cat:m.cat,a:+m.amount,note:m.note||'',created:Date.parse(m.created_at)}));S.cashErr=''}catch(e){S.cash=[];S.cashErr=errMsg(e)}
   S.pushC=new Set(subs.map(s=>s.customer_id));
   S.offers=os;
   S.customers=cs.map(c=>({id:c.id,code:c.code,name:c.name,phone:c.phone||'',nid:c.nid||'',work:c.work||'',guar:c.guar||'',addr:c.addr||'',notes:c.notes||'',created:Date.parse(c.created_at),hasPin:!!c.pin_hash,last:c.last_login_at||'',seen:c.last_seen_at||'',logins:+c.login_count||0,fails:+c.pin_fail||0,locked:c.pin_locked_until&&Date.parse(c.pin_locked_until)>Date.now()?c.pin_locked_until:''}));
@@ -375,7 +376,7 @@ function home(){const t=totals();
    <button class="hb pri" data-a="pickK">${IC.doc}<b>عقد جديد</b><small>لعميل موجود</small></button>
    <button class="hb" data-go="list">${IC.users}<b>العملاء</b><small>${N(t.cust)} عميل</small></button>
    <button class="hb" data-go="month">${IC.cal}<b>مستحق الشهر الحالي</b><small>${t.monN?`${N(t.monN)} قسط — ${money(t.mon)}`:'مفيش أقساط'}</small></button>
-   <button class="hb" data-go="acc">${IC.calc}<b>الحسابات</b><small>المبيعات والأرباح</small></button>
+   <button class="hb" data-go="acc">${IC.calc}<b>الحسابات</b><small>المبيعات والأرباح والخزنة</small></button>
    <button class="hb" data-go="stats">${IC.chart}<b>التقارير</b><small>أرقام الدفتر كله</small></button>
    <button class="hb wide" data-go="offers">${IC.gift}<b>العروض</b><small>${N((S.offers||[]).filter(o=>o.active).length)} عرض ظاهر للعملاء</small></button></div></div>`}
 function repList(key){
@@ -724,8 +725,8 @@ function payForm(k0,idx,ep){
     }});
 }
 
-function accView(){
-  return `<h2 style="margin-top:8px;font-size:clamp(24px,3.4vw,32px)">الحسابات</h2><div class="rtabs" role="group" aria-label="أقسام الحسابات"><button class="rtab on" aria-pressed="true">المبيعات</button></div>${devicesView()}`}
+function accView(){const at=S.at==='cash'?'cash':'sales';
+  return `<h2 style="margin-top:8px;font-size:clamp(24px,3.4vw,32px)">الحسابات</h2><div class="rtabs" role="group" aria-label="أقسام الحسابات">${[['sales','المبيعات'],['cash','الخزنة']].map(([v,l])=>`<button class="rtab${at===v?' on':''}" data-at="${v}" aria-pressed="${at===v}">${l}</button>`).join('')}</div>${at==='cash'?cashView():devicesView()}`}
 const pct=x=>(Math.round(x*1000)/10).toLocaleString('ar-EG')+'٪';
 function devicesView(){
   const q=S.q.trim().toLowerCase();
@@ -756,6 +757,77 @@ function devForm(k){const c=custOf(k);
     b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();const pl=val(b,'bplace'),pr=val(b,'bprice');close();
       act(async()=>{const {error}=await sb.from('contracts').update({buy_place:pl||null,buy_price:pr===''?null:+pr}).eq('id',k.id);if(error)throw error},'تم الحفظ')}})}
 
+/* ---------- الخزنة (Cash box) ----------
+   الخزنة بتسجل الفلوس اللي دخلت وخرجت فعلًا (أساس نقدي)، مش الأرباح ولا المبيعات.
+   وارد تلقائي: مقدم كل عقد (بتاريخ الشراء) + كل دفعة قسط اتسجلت (بتاريخها).
+   منصرف تلقائي: سعر شراء كل جهاز (بتاريخ الشراء).
+   الباقي حركات يدوية في جدول cash_moves: رصيد افتتاحي، مصروفات، مسحوبات المالك، سداد موردين، تسوية جرد...
+   الخزنة بتبدأ من تاريخ الرصيد الافتتاحي، ولو مفيش رصيد افتتاحي بتبدأ من بداية قائمة المبيعات. */
+const CASH_FROM='2026-01-01';
+const CASH_CATS={
+  in:[['opening','رصيد افتتاحي'],['owner_in','إيداع من المالك (رأس مال)'],['loan_in','قرض / تمويل'],['other_in','وارد آخر'],['adj_in','تسوية جرد (زيادة)']],
+  out:[['expense','مصروفات تشغيل'],['owner_out','مسحوبات شخصية للمالك'],['supplier','سداد مورد / بطاقة ائتمان'],['loan_out','سداد قرض'],['device_x','شراء جهاز بدون عقد'],['other_out','منصرف آخر'],['adj_out','تسوية جرد (عجز)']]};
+const AUTO_CATS={down:'مقدمات العقود',coll:'تحصيل الأقساط',device:'شراء أجهزة العقود'};
+const catName=c=>AUTO_CATS[c]||[...CASH_CATS.in,...CASH_CATS.out].find(x=>x[0]===c)?.[1]||c;
+function cashStart(){const op=(S.cash||[]).filter(m=>m.cat==='opening').map(m=>m.d).sort();return op[0]||CASH_FROM}
+function cashMoves(){const st=cashStart(),out=[];
+  S.contracts.forEach(k=>{const c=custOf(k),who=(k.item||'عقد')+' — '+(c.name||'')+' ('+k.no+')',kd=k.bought||ymd(new Date(k.created||Date.now()));
+    if(k.down>0&&kd>=st)out.push({d:kd,dir:'in',cat:'down',a:+k.down,txt:'مقدم '+who,kid:k.id,o:k.created||0});
+    (k.pays||[]).forEach(p=>{if(p.d>=st)out.push({d:p.d,dir:'in',cat:'coll',a:p.a,txt:'قسط '+who+(p.note?' — '+p.note:''),kid:k.id,o:k.created||0})});
+    if(k.bprice>0&&k.bought&&k.bought>=st)out.push({d:k.bought,dir:'out',cat:'device',a:k.bprice,txt:'شراء '+(k.item||'جهاز')+(k.bplace?' من '+k.bplace:'')+' — عقد '+k.no,kid:k.id,o:k.created||0})});
+  (S.cash||[]).forEach(m=>{if(m.d>=st)out.push({d:m.d,dir:m.dir,cat:m.cat,a:m.a,txt:m.note||catName(m.cat),mid:m.id,o:m.created||0})});
+  // نفس اليوم: الرصيد الافتتاحي الأول، بعده الوارد، بعده المنصرف
+  const rk=m=>m.cat==='opening'?0:m.dir==='in'?1:2;
+  out.sort((a,b)=>a.d.localeCompare(b.d)||rk(a)-rk(b)||a.o-b.o);
+  let bal=0;out.forEach(m=>{bal=r2(bal+(m.dir==='in'?m.a:-m.a));m.bal=bal});return out}
+function cashView(){
+  const all=cashMoves(),st=cashStart(),bal=all.length?all[all.length-1].bal:0,td=today();
+  const mStart=td.slice(0,8)+'01',f=S.cf||(S.ct?'':mStart),t=S.ct||'';
+  const inP=m=>(!f||m.d>=f)&&(!t||m.d<=t),rows=all.filter(inP);
+  const before=all.filter(m=>f&&m.d<f),open0=r2((before.length?before[before.length-1].bal:0)+rows.filter(m=>m.cat==='opening').reduce((s,m)=>s+m.a,0));
+  const sum=(arr,dir)=>r2(arr.filter(m=>m.dir===dir&&m.cat!=='opening').reduce((s,m)=>s+m.a,0)); // الرصيد الافتتاحي جزء من رصيد أول الفترة، مش وارد
+  const ti=sum(rows,'in'),to=sum(rows,'out'),closeB=r2(open0+ti-to);
+  const lbl=f===mStart&&!t?'الشهر ده':`${f?'من '+fmtD(f):''}${f&&t?' ':''}${t?'إلى '+fmtD(t):''}`||'كل الفترة';
+  const byCat=dir=>{const m={};rows.filter(x=>x.dir===dir&&x.cat!=='opening').forEach(x=>m[x.cat]=r2((m[x.cat]||0)+x.a));return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+  const bi=byCat('in'),bo=byCat('out');
+  const brk=(arr,tot,col)=>arr.length?arr.map(([c,v])=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(catName(c))}</span><span class="num" style="white-space:nowrap"><strong style="color:${col}">${money(v)}</strong> <span class="mut" style="font-size:13px">${tot?pct(v/tot):''}</span></span></div>`).join(''):'<p class="mut" style="margin:8px 0">مفيش حركات.</p>';
+  const ownerOut=sum(rows.filter(m=>m.cat==='owner_out'),'out'),opExp=sum(rows.filter(m=>m.cat==='expense'),'out');
+  const rbar=`<div class="bar" style="margin:12px 0 0"><span class="mut">الفترة:</span><label style="display:flex;align-items:center;gap:6px">من <input type="date" id="cf" value="${esc(f)}" style="min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:10px"></label><label style="display:flex;align-items:center;gap:6px">إلى <input type="date" id="ct" value="${esc(t)}" style="min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:10px"></label><button class="btn s" data-a="cashMonth">الشهر ده</button><button class="btn s" data-a="cashAll">من البداية</button></div>`;
+  const acts=`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px"><button class="btn p" data-cm="in">+ وارد</button><button class="btn p" data-cm="out" style="background:var(--red);border-color:var(--red)">− منصرف</button><button class="btn" data-a="cashCount">جرد الخزنة</button>${(S.cash||[]).some(m=>m.cat==='opening')?'':'<button class="btn" data-cm="opening">تسجيل الرصيد الافتتاحي</button>'}</div>`;
+  const warn=S.cashErr?`<p class="mode" style="margin-top:14px">الحركات اليدوية مش متاحة لسه (جدول الخزنة مش موجود في قاعدة البيانات). الوارد والمنصرف التلقائي من العقود ظاهر عادي.</p>`:'';
+  const neg=bal<0?`<p class="mode" style="margin-top:14px;color:var(--red)">رصيد الخزنة بالسالب. ده معناه إن فيه فلوس دخلت مش متسجلة — غالبًا الرصيد الافتتاحي أو إيداع من المالك أو قرض. سجّلها علشان الرصيد يطابق الفلوس اللي في إيدك.</p>`:'';
+  return `${acts}${warn}${neg}<div class="cards"><div class="cd ${bal<0?'red':'blue'}"><small>رصيد الخزنة دلوقتي</small><b>${money(bal)}</b><small>من ${fmtD(st)}</small></div><div class="cd"><small>وارد ${lbl}</small><b style="color:var(--pr)">${money(ti)}</b></div><div class="cd"><small>منصرف ${lbl}</small><b style="color:var(--red)">${money(to)}</b></div><div class="cd ${ti-to<0?'red':''}"><small>صافي ${lbl}</small><b>${money(r2(ti-to))}</b>${f?`<small>أول الفترة ${money(open0)} ← آخرها ${money(closeB)}</small>`:''}</div></div>
+  ${rbar}
+  <div class="grid" style="margin-top:16px;gap:14px"><div class="cd"><h3 style="font-size:17px;margin-bottom:6px">مصادر الوارد</h3>${brk(bi,ti,'var(--pr)')}</div><div class="cd"><h3 style="font-size:17px;margin-bottom:6px">أوجه المنصرف</h3>${brk(bo,to,'var(--red)')}${ownerOut&&opExp?`<small class="mut" style="display:block;margin-top:8px">المسحوبات الشخصية منفصلة عن مصروفات التشغيل علشان الربح يتحسب صح.</small>`:''}</div></div>
+  <h3 style="margin-top:22px;font-size:19px">دفتر حركة الخزنة</h3>
+  ${rows.length?`<div class="scroll"><table class="ledger stack"><thead><tr><th>التاريخ</th><th>البيان</th><th>التصنيف</th><th class="r">وارد</th><th class="r">منصرف</th><th class="r">الرصيد</th><th></th></tr></thead><tbody>
+  ${f?`<tr><td class="num">${fmtD(f)}</td><td colspan="4" class="mut">رصيد أول الفترة</td><td class="r num"><b>${money(open0)}</b></td><td></td></tr>`:''}
+  ${rows.slice().reverse().map(m=>`<tr><td class="num">${fmtD(m.d)}</td><td>${esc(m.txt)}</td><td><small class="mut">${esc(catName(m.cat))}${m.mid?'':' · تلقائي'}</small></td><td class="r num">${m.dir==='in'?`<b style="color:var(--pr)">${money(m.a)}</b>`:''}</td><td class="r num">${m.dir==='out'?`<b style="color:var(--red)">${money(m.a)}</b>`:''}</td><td class="r num" style="${m.bal<0?'color:var(--red)':''}">${money(m.bal)}</td><td>${m.mid?`<button class="btn s" data-cme="${esc(m.mid)}">تعديل</button>`:`<button class="btn s" data-gk="${esc(m.kid)}">العقد</button>`}</td></tr>`).join('')}
+  </tbody></table></div>`:`<div class="empty" style="margin-top:12px"><h3>مفيش حركات في الفترة دي</h3></div>`}
+  <p class="mut" style="font-size:13px">الخزنة = الفلوس اللي دخلت فعلًا ناقص اللي خرج فعلًا. مقدمات العقود وتحصيل الأقساط وأسعار شراء الأجهزة بتتسجل تلقائيًا من العقود — لو عايز تعدّلها عدّل العقد نفسه. الباقي (مصروفات، مسحوبات، سداد موردين، إيداعات) سجّله بزرار وارد/منصرف. خلي بالك: الربح مش هو الفلوس اللي في الخزنة، وأقساط العملاء اللي لسه ما اتدفعتش مش فلوس في إيدك.</p>`}
+function cashForm(m,dir0,cat0,amt0,note0){const dir=m?m.dir:dir0,cats=CASH_CATS[dir];
+  open(`<h3>${m?'تعديل حركة':dir==='in'?'وارد للخزنة':'منصرف من الخزنة'}</h3><form id="f"><div class="grid">
+   <label>النوع<select name="cat">${cats.map(([v,l])=>`<option value="${v}"${(m?m.cat:cat0)===v?' selected':''}>${l}</option>`).join('')}</select></label>
+   <label>المبلغ<input name="amt" type="number" min="0.01" step="any" required value="${m?m.a:amt0||''}" placeholder="كام جنيه"></label>
+   <label>التاريخ<input name="d" type="date" required value="${m?m.d:today()}"></label>
+   <label>البيان (اختياري)<input name="note" value="${esc(m?m.note:note0||'')}" placeholder="${dir==='in'?'مثال: رصيد الخزنة يوم البداية':'مثال: إيجار المحل شهر ديسمبر'}"></label></div>
+   <div class="err" id="err"></div><div class="foot"><button class="btn p">حفظ</button>${m?'<button type="button" class="btn d" id="del">حذف</button>':''}<button type="button" class="btn" data-x>إلغاء</button></div></form>`,b=>{
+    b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();const a=r2(parseFloat(val(b,'amt'))||0);if(a<=0){b.querySelector('#err').textContent='اكتب مبلغ صحيح';return}
+      const row={d:val(b,'d'),dir,cat:val(b,'cat'),amount:a,note:val(b,'note')||null};close();
+      act(async()=>{const {error}=m?await sb.from('cash_moves').update(row).eq('id',m.id):await sb.from('cash_moves').insert({id:uid(),...row});if(error)throw error},'تم الحفظ')};
+    const d=b.querySelector('#del');if(d)d.onclick=()=>ask(`حذف حركة ${money(m.a)} بتاريخ ${fmtD(m.d)}؟`,()=>act(async()=>{const {error}=await sb.from('cash_moves').delete().eq('id',m.id);if(error)throw error},'تم الحذف'));
+  })}
+function cashCount(){const all=cashMoves(),bal=all.length?all[all.length-1].bal:0;
+  open(`<h3>جرد الخزنة</h3><p class="mut" style="margin-top:-6px">عِد الفلوس اللي في الخزنة فعلًا واكتبها، وهنقارنها بالرصيد في الدفتر.</p><form id="f"><div class="grid"><label>الرصيد في الدفتر<input value="${money(bal)}" disabled></label><label>المبلغ اللي اتعد فعلًا<input name="amt" type="number" min="0" step="any" required placeholder="اكتب المبلغ"></label></div>
+   <div class="calc" id="pv"><span class="mut">اكتب المبلغ وهتشوف الفرق.</span></div>
+   <div class="foot"><button class="btn p" id="ok" disabled>تسجيل تسوية بالفرق</button><button type="button" class="btn" data-x>إغلاق</button></div></form>`,b=>{
+    const inp=b.querySelector('[name=amt]'),pv=b.querySelector('#pv'),ok=b.querySelector('#ok');let diff=0;
+    inp.addEventListener('input',()=>{if(inp.value===''){pv.innerHTML='<span class="mut">اكتب المبلغ وهتشوف الفرق.</span>';ok.disabled=true;return}diff=r2((parseFloat(inp.value)||0)-bal);
+      pv.innerHTML=Math.abs(diff)<0.005?'<b style="color:var(--pr)">الخزنة مظبوطة — مفيش فرق.</b>':diff>0?`<span>فيه <b class="num" style="color:var(--pr)">زيادة ${money(diff)}</b> — غالبًا وارد مش متسجل.</span>`:`<span>فيه <b class="num" style="color:var(--red)">عجز ${money(-diff)}</b> — غالبًا مصروف أو مسحوبات مش متسجلة. دوّر عليها الأول وسجّلها، ولو مش لاقيها سجّل تسوية.</span>`;
+      ok.disabled=Math.abs(diff)<0.005});
+    b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();if(Math.abs(diff)<0.005)return;cashForm(null,diff>0?'in':'out',diff>0?'adj_in':'adj_out',Math.abs(diff),'تسوية جرد يوم '+fmtD(today()))};
+  })}
+
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const t=e.target.closest('button,a,tr[data-open]');if(!t)return;
@@ -770,6 +842,12 @@ document.addEventListener('click',e=>{
   if(t.dataset.sk){const k=S.contracts.find(x=>x.id===t.dataset.sk);if(k)devForm(k);return}
   if(t.dataset.sy){S.sy=t.dataset.sy;S.sf=S.st='';render();return}
   if(t.dataset.a==='clrRange'){S.sf=S.st='';render();return}
+  if(t.dataset.at){S.at=t.dataset.at;render();return}
+  if(t.dataset.cm){if(S.cashErr){toast('جدول الخزنة لسه مش موجود في قاعدة البيانات');return}return t.dataset.cm==='opening'?cashForm(null,'in','opening'):cashForm(null,t.dataset.cm)}
+  if(t.dataset.cme){const m=(S.cash||[]).find(x=>x.id===t.dataset.cme);if(m)cashForm(m);return}
+  if(t.dataset.a==='cashCount')return cashCount();
+  if(t.dataset.a==='cashMonth'){S.cf=S.ct='';render();return}
+  if(t.dataset.a==='cashAll'){S.cf=cashStart();S.ct='';render();return}
   if(t.dataset.rt){S.rt=t.dataset.rt;render();return}
   if(t.dataset.rep)return repList(t.dataset.rep);
   const a=t.dataset.a;
@@ -794,7 +872,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.undo){const k=K(t.dataset.undo),j=+t.dataset.i;S.openK=k.id;setInstPaid(k.inst[j].id,r2(logged(k)[j]||0))}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr[data-open]')){S.cur=e.target.dataset.open;render()}});
-document.addEventListener('change',e=>{if(e.target.id==='sf'||e.target.id==='st'){S[e.target.id]=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.id==='sf'||e.target.id==='st'||e.target.id==='cf'||e.target.id==='ct'){S[e.target.id]=e.target.value;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;S.focusQ=true;render();S.focusQ=false}});
 
 /* ---------- auth & load ---------- */
