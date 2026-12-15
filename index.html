@@ -247,7 +247,7 @@ async function fetchAll(table,cols,order){let out=[],from=0;for(;;){const {data,
 async function reload(){
   const [cs,ks,is,ps,os,subs]=await Promise.all([
     fetchAll('customers','id,code,name,phone,nid,work,guar,addr,notes,created_at,pin_hash,last_login_at,login_count,last_seen_at,pin_fail,pin_locked_until','created_at'),
-    fetchAll('contracts','id,customer_id,no,item,ben,price,down,notes,created_at,purchase_date,image_url','created_at'),
+    fetchAll('contracts','id,customer_id,no,item,ben,price,down,notes,created_at,purchase_date,image_url,buy_place,buy_price','created_at'),
     fetchAll('installments','id,contract_id,n,due,amount,planned,paid,paid_date,note','n'),
     fetchAll('payments','id,contract_id,d,amount,note,alloc,created_at','created_at'),
     fetchAll('offers','id,image_url,title,sort,active,created_at','sort'),
@@ -255,7 +255,7 @@ async function reload(){
   S.pushC=new Set(subs.map(s=>s.customer_id));
   S.offers=os;
   S.customers=cs.map(c=>({id:c.id,code:c.code,name:c.name,phone:c.phone||'',nid:c.nid||'',work:c.work||'',guar:c.guar||'',addr:c.addr||'',notes:c.notes||'',created:Date.parse(c.created_at),hasPin:!!c.pin_hash,last:c.last_login_at||'',seen:c.last_seen_at||'',logins:+c.login_count||0,fails:+c.pin_fail||0,locked:c.pin_locked_until&&Date.parse(c.pin_locked_until)>Date.now()?c.pin_locked_until:''}));
-  const km={};S.contracts=ks.map(k=>km[k.id]={id:k.id,cid:k.customer_id,no:k.no,item:k.item||'',ben:k.ben||'',price:+k.price||0,down:+k.down||0,notes:k.notes||'',bought:k.purchase_date||'',img:k.image_url||'',created:Date.parse(k.created_at),inst:[],pays:[]});
+  const km={};S.contracts=ks.map(k=>km[k.id]={id:k.id,cid:k.customer_id,no:k.no,item:k.item||'',ben:k.ben||'',price:+k.price||0,down:+k.down||0,notes:k.notes||'',bought:k.purchase_date||'',img:k.image_url||'',bplace:k.buy_place||'',bprice:k.buy_price==null?null:+k.buy_price,created:Date.parse(k.created_at),inst:[],pays:[]});
   is.forEach(i=>{const k=km[i.contract_id];if(k)k.inst.push({id:i.id,n:i.n,due:i.due,amount:+i.amount,planned:i.planned==null?+i.amount:+i.planned,paid:+i.paid,pd:i.paid_date||'',note:i.note||''})});
   ps.forEach(p=>{const k=km[p.contract_id];if(k)k.pays.push({id:p.id,d:p.d,a:+p.amount,note:p.note||'',alloc:(p.alloc||[]).map(([n,t,da,fl])=>[n-1,+t,+da||0,fl||''])})});
   S.contracts.forEach(k=>k.inst.sort((a,b)=>a.n-b.n));
@@ -412,8 +412,8 @@ function loginStats(){const now=Date.now(),cs=S.customers,inD=n=>cs.filter(c=>c.
   return {ever:cs.filter(c=>c.last).length,d7:inD(7),d30:inD(30),push:cs.filter(c=>S.pushC&&S.pushC.has(c.id)).length,pin:cs.filter(c=>c.hasPin).length}}
 function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.paid/t.val*100):0;const rt=S.rt||'cust';
   const lateC=S.customers.filter(c=>cStats(c).lateN>0).length,noK=S.customers.filter(c=>!S.contracts.some(k=>k.cid===c.id)).length;
-  const tabs=[['cust','العملاء'],['fin','المالية'],['app','التطبيق']].map(([id,l])=>`<button class="rtab${rt===id?' on':''}" data-rt="${id}" aria-pressed="${rt===id}">${l}</button>`).join('');
-  const body=rt==='fin'?`<div class="cards">
+  const tabs=[['cust','العملاء'],['fin','المالية'],['dev','الأجهزة'],['app','التطبيق']].map(([id,l])=>`<button class="rtab${rt===id?' on':''}" data-rt="${id}" aria-pressed="${rt===id}">${l}</button>`).join('');
+  const body=rt==='dev'?devicesView():rt==='fin'?`<div class="cards">
    <button class="cd" data-rep="val"><small>إجمالي قيمة العقود</small><b>${money(t.val)}</b></button>
    <button class="cd blue" data-rep="paid"><small>إجمالي المحصّل</small><b>${money(t.paid)}</b></button>
    <button class="cd" data-rep="rem"><small>إجمالي المتبقي</small><b>${money(t.rem)}</b></button>
@@ -721,6 +721,28 @@ function payForm(k0,idx,ep){
     }});
 }
 
+function devicesView(){
+  const q=S.q.trim().toLowerCase();
+  const all=S.contracts.map(k=>{const c=custOf(k),sell=r2((k.inst||[]).reduce((s,i)=>s+i.amount,0)+(+k.down||0));return {k,c,sell,buy:k.bprice,profit:k.bprice==null?null:r2(sell-k.bprice)}})
+    .sort((a,b)=>(b.k.bought||'').localeCompare(a.k.bought||'')||b.k.created-a.k.created);
+  const rows=all.filter(r=>!q||[r.k.no,r.c.name,r.c.code,r.k.item,r.k.bplace].some(v=>String(v||'').toLowerCase().includes(q)));
+  const known=rows.filter(r=>r.buy!=null),sb_=rows.reduce((s,r)=>s+r.sell,0),bb=known.reduce((s,r)=>s+r.buy,0),pp=known.reduce((s,r)=>s+r.profit,0),miss=rows.length-known.length;
+  return `<div class="cards"><div class="cd"><small>عدد الأجهزة</small><b>${N(rows.length)}</b></div><div class="cd"><small>إجمالي سعر البيع</small><b>${money(sb_)}</b></div>
+   <div class="cd"><small>إجمالي سعر الشراء</small><b>${money(bb)}</b>${miss?`<small>${N(miss)} جهاز من غير سعر شراء</small>`:''}</div><div class="cd blue"><small>إجمالي الربح</small><b>${money(pp)}</b>${miss?'<small>للأجهزة اللي ليها سعر شراء بس</small>':''}</div></div>
+  <div class="bar"><input id="q" type="search" placeholder="ابحث برقم العقد أو اسم العميل أو الجهاز أو مكان الشراء" value="${esc(S.q)}" aria-label="بحث"></div>
+  ${rows.length?`<div class="scroll"><table class="ledger stack"><thead><tr><th>رقم العقد</th><th>العميل</th><th>الجهاز</th><th>مكان الشراء</th><th class="r">سعر الشراء</th><th class="r">سعر البيع</th><th class="r">الربح</th><th></th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td class="num"><bdi dir="ltr">${esc(r.k.no)}</bdi></td><td><b>${esc(r.c.name||'')}</b></td><td>${esc(r.k.item||'—')}</td><td>${esc(r.k.bplace||'—')}</td><td class="r num">${r.buy==null?'<span class="mut">—</span>':money(r.buy)}</td><td class="r num">${money(r.sell)}</td><td class="r num">${r.profit==null?'<span class="mut">—</span>':`<b style="color:${r.profit<0?'var(--red)':'var(--pr)'}">${money(r.profit)}</b>`}</td><td><button class="btn s" data-dk="${esc(r.k.id)}">تعديل</button></td></tr>`).join('')}
+  </tbody></table></div>`:'<p class="mut">لا توجد نتائج للبحث.</p>'}
+  <p class="mut" style="font-size:13px">سعر البيع = الإجمالي اللي العميل هيدفعه (المقدم + الأقساط). الربح = سعر البيع − سعر الشراء. اضغط "تعديل" عشان تكتب مكان وسعر الشراء لأي جهاز.</p>`}
+
+function devForm(k){const c=custOf(k);
+  open(`<h3>بيانات شراء الجهاز <small class="mut" style="font-size:15px">— <bdi dir="ltr">${esc(k.no)}</bdi> · ${esc(c.name||'')}</small></h3><p class="mut" style="margin-top:-6px">${esc(k.item||'')}</p><form id="f"><div class="grid">
+   <label>مكان الشراء<input name="bplace" value="${esc(k.bplace)}" placeholder="اشتريت الجهاز منين"></label>
+   <label>سعر الشراء<input name="bprice" type="number" min="0" step="any" value="${k.bprice==null?'':esc(k.bprice)}" placeholder="اشتريته بكام"></label></div>
+   <div class="foot"><button class="btn p">حفظ</button><button type="button" class="btn" data-x>إلغاء</button></div></form>`,b=>{
+    b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();const pl=val(b,'bplace'),pr=val(b,'bprice');close();
+      act(async()=>{const {error}=await sb.from('contracts').update({buy_place:pl||null,buy_price:pr===''?null:+pr}).eq('id',k.id);if(error)throw error},'تم الحفظ')}})}
+
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const t=e.target.closest('button,a,tr[data-open]');if(!t)return;
@@ -732,6 +754,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.a==='pickK')return pickK();
   if(t.dataset.a==='online')return onlineList();
   if(t.dataset.gk){const k=S.contracts.find(x=>x.id===t.dataset.gk);if(k){S.tab='list';S.cur=k.cid;S.curK=k.id;S.openK=k.id;render();scrollTo(0,0)}return}
+  if(t.dataset.dk){const k=S.contracts.find(x=>x.id===t.dataset.dk);if(k)devForm(k);return}
   if(t.dataset.rt){S.rt=t.dataset.rt;render();return}
   if(t.dataset.rep)return repList(t.dataset.rep);
   const a=t.dataset.a;
