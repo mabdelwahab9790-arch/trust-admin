@@ -762,14 +762,14 @@ function devForm(k){const c=custOf(k);
    وارد تلقائي: مقدم كل عقد (بتاريخ الشراء) + كل دفعة قسط اتسجلت (بتاريخها).
    منصرف تلقائي: سعر شراء كل جهاز (بتاريخ الشراء).
    الباقي حركات يدوية في جدول cash_moves: رصيد افتتاحي، مصروفات، مسحوبات المالك، سداد موردين، تسوية جرد...
-   الخزنة بتبدأ من تاريخ الرصيد الافتتاحي، ولو مفيش رصيد افتتاحي بتبدأ من بداية قائمة المبيعات. */
-const CASH_FROM='2026-01-01';
+   الخزنة بتبدأ من CASH_FROM (أو من تاريخ الرصيد الافتتاحي لو بعده). */
+const CASH_FROM='2027-01-01'; // بداية تسجيل الخزنة: أي حاجة قبل التاريخ ده مش بتتحسب
 const CASH_CATS={
   in:[['opening','رصيد افتتاحي'],['owner_in','إيداع من المالك (رأس مال)'],['loan_in','قرض / تمويل'],['other_in','وارد آخر'],['adj_in','تسوية جرد (زيادة)']],
   out:[['expense','مصروفات تشغيل'],['owner_out','مسحوبات شخصية للمالك'],['supplier','سداد مورد / بطاقة ائتمان'],['loan_out','سداد قرض'],['device_x','شراء جهاز بدون عقد'],['other_out','منصرف آخر'],['adj_out','تسوية جرد (عجز)']]};
 const AUTO_CATS={down:'مقدمات العقود',coll:'تحصيل الأقساط',device:'شراء أجهزة العقود'};
 const catName=c=>AUTO_CATS[c]||[...CASH_CATS.in,...CASH_CATS.out].find(x=>x[0]===c)?.[1]||c;
-function cashStart(){const op=(S.cash||[]).filter(m=>m.cat==='opening').map(m=>m.d).sort();return op[0]||CASH_FROM}
+function cashStart(){const op=(S.cash||[]).filter(m=>m.cat==='opening'&&m.d>=CASH_FROM).map(m=>m.d).sort();return op[0]||CASH_FROM}
 function cashMoves(){const st=cashStart(),out=[];
   S.contracts.forEach(k=>{const c=custOf(k),who=(k.item||'عقد')+' — '+(c.name||'')+' ('+k.no+')',kd=k.bought||ymd(new Date(k.created||Date.now()));
     if(k.down>0&&kd>=st)out.push({d:kd,dir:'in',cat:'down',a:+k.down,txt:'مقدم '+who,kid:k.id,o:k.created||0});
