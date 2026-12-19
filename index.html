@@ -401,6 +401,7 @@ function repList(key){
     rem:['المتبقي على كل عقد',ks.map(k=>[k,kStats(k)]).filter(([k,s])=>s.rem>0.004).sort((a,b)=>b[1].rem-a[1].rem).map(([k,s])=>kRow(k,money(s.rem)))],
     pct:['نسبة التحصيل لكل عقد',ks.map(k=>[k,kStats(k)]).filter(([k,s])=>s.total>0).map(([k,s])=>[k,Math.round(s.paid/s.total*100)]).sort((a,b)=>a[1]-b[1]).map(([k,p])=>kRow(k,N(p)+'٪'))],
     ever:['دخلوا التطبيق',cs.filter(c=>c.last).sort((a,b)=>Date.parse(b.last)-Date.parse(a.last)).map(c=>cRow(c,ago(c.last)))],
+    today:['دخلوا اليوم',cs.filter(c=>openedToday(c)).sort((a,b)=>Date.parse(lastOpen(b))-Date.parse(lastOpen(a))).map(c=>cRow(c,ago(lastOpen(c))))],
     d7:['دخلوا آخر ٧ أيام',cs.filter(c=>inD(c,7)).sort((a,b)=>Date.parse(b.last)-Date.parse(a.last)).map(c=>cRow(c,ago(c.last)))],
     d30:['دخلوا آخر ٣٠ يوم',cs.filter(c=>inD(c,30)).sort((a,b)=>Date.parse(b.last)-Date.parse(a.last)).map(c=>cRow(c,ago(c.last)))],
     push:['مفعّلين الإشعارات',cs.filter(c=>S.pushC&&S.pushC.has(c.id)).map(c=>cRow(c,''))],
@@ -414,8 +415,10 @@ function onlineNow(){const now=Date.now();return S.customers.filter(c=>c.seen&&n
 function ago(ts){if(!ts)return '';const d=new Date(ts),now=new Date(),m=Math.round((now-d)/6e4);
   const tm=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
   const dd=Math.round((day(now)-day(d))/864e5);if(m<2)return 'دلوقتي';if(m<60)return `من ${m.toLocaleString('ar-EG')} دقيقة`;if(dd===0)return `النهارده ${tm}`;if(dd===1)return `امبارح ${tm}`;if(dd<7)return `من ${dd.toLocaleString('ar-EG')} أيام`;return fmtD(ymd(d))}
+function lastOpen(c){const a=c.last?Date.parse(c.last):0,b=c.seen?Date.parse(c.seen):0;return a||b?new Date(Math.max(a,b)).toISOString():''}
+function openedToday(c){const t=lastOpen(c);if(!t)return false;const d=new Date(),start=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();return Date.parse(t)>=start}
 function loginStats(){const now=Date.now(),cs=S.customers,inD=n=>cs.filter(c=>c.last&&now-Date.parse(c.last)<=n*864e5).length;
-  return {ever:cs.filter(c=>c.last).length,d7:inD(7),d30:inD(30),push:cs.filter(c=>S.pushC&&S.pushC.has(c.id)).length,pin:cs.filter(c=>c.hasPin).length}}
+  return {ever:cs.filter(c=>c.last).length,today:cs.filter(openedToday).length,d7:inD(7),d30:inD(30),push:cs.filter(c=>S.pushC&&S.pushC.has(c.id)).length,pin:cs.filter(c=>c.hasPin).length}}
 function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.paid/t.val*100):0;const rt=S.rt||'cust';
   const lateC=S.customers.filter(c=>cStats(c).lateN>0).length,noK=S.customers.filter(c=>!S.contracts.some(k=>k.cid===c.id)).length;
   const tabs=[['cust','العملاء'],['fin','المالية'],['app','التطبيق']].map(([id,l])=>`<button class="rtab${rt===id?' on':''}" data-rt="${id}" aria-pressed="${rt===id}">${l}</button>`).join('');
@@ -428,6 +431,7 @@ function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.pa
   <button class="cd" data-rep="pct" style="margin-top:14px;width:100%"><small>نسبة التحصيل من قيمة العقود: <b style="display:inline;font-size:18px">${N(pct)}٪</b></small><div class="prog" style="margin:10px 0 0"><i style="width:${pct}%"></i></div></button>`
   :rt==='app'?`<div class="cards">
    ${(()=>{const on=onlineNow().length;return `<button class="cd${on?' live':''}" data-a="online" title="عرض الأسماء"><small>نشط الآن</small><b>${N(on)}</b><small>${on?'فاتحين التطبيق دلوقتي · اضغط للأسماء':'مفيش حد فاتح دلوقتي'}</small></button>`})()}
+   <button class="cd" data-rep="today"><small>دخلوا اليوم</small><b>${N(L.today)}</b><small>من الساعة ١٢ بالليل</small></button>
    <button class="cd blue" data-rep="ever"><small>دخلوا التطبيق</small><b>${N(L.ever)} <span style="font-size:.6em;color:var(--mut)">من ${N(t.cust)}</span></b><small>ولو مرة واحدة</small></button>
    <button class="cd" data-rep="d7"><small>دخلوا آخر ٧ أيام</small><b>${N(L.d7)}</b></button>
    <button class="cd" data-rep="d30"><small>دخلوا آخر ٣٠ يوم</small><b>${N(L.d30)}</b></button>
