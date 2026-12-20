@@ -419,15 +419,46 @@ function lastOpen(c){const a=c.last?Date.parse(c.last):0,b=c.seen?Date.parse(c.s
 function openedToday(c){const t=lastOpen(c);if(!t)return false;const d=new Date(),start=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();return Date.parse(t)>=start}
 function loginStats(){const now=Date.now(),cs=S.customers,inD=n=>cs.filter(c=>c.last&&now-Date.parse(c.last)<=n*864e5).length;
   return {ever:cs.filter(c=>c.last).length,today:cs.filter(openedToday).length,d7:inD(7),d30:inD(30),push:cs.filter(c=>S.pushC&&S.pushC.has(c.id)).length,pin:cs.filter(c=>c.hasPin).length}}
+/* المحصّل: كل فلوس دخلت من العملاء بتاريخها — دفعات الأقساط + المقدمات + أقساط اتسددت قديم من غير سجل دفعة */
+function collEntries(){const out=[];
+  S.contracts.forEach(k=>{const c=custOf(k),lg=logged(k);
+    if(k.down>0){const d=k.bought||ymd(new Date(k.created||Date.now()));out.push({d,a:+k.down,c,k,t:'مقدم',o:k.created||0})}
+    (k.pays||[]).forEach(p=>out.push({d:p.d,a:p.a,c,k,t:'قسط',note:p.note,o:k.created||0}));
+    (k.inst||[]).forEach((i,j)=>{const u=r2((i.paid||0)-(lg[j]||0));if(u>0.004&&i.pd)out.push({d:i.pd,a:u,c,k,t:'قسط',o:k.created||0})})});
+  return out.sort((a,b)=>b.d.localeCompare(a.d)||b.o-a.o)}
+function collView(){const td=today(),d=parse(td),mS=td.slice(0,8)+'01',all=collEntries();
+  const f=S.colF!=null?S.colF:mS,t=S.colT!=null?S.colT:td,by=S.colBy||'cust';
+  const y=ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()-1)),pmS=ymd(new Date(d.getFullYear(),d.getMonth()-1,1)),pmE=ymd(new Date(d.getFullYear(),d.getMonth(),0));
+  const pre=[['today','النهارده',td,td],['yday','امبارح',y,y],['d7','آخر ٧ أيام',ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()-6)),td],['mon','الشهر ده',mS,td],['pmon','الشهر اللي فات',pmS,pmE],['all','من البداية','','']];
+  const q=S.q.trim().toLowerCase();
+  const rows=all.filter(x=>(!f||x.d>=f)&&(!t||x.d<=t)&&(!q||[x.c.name,x.c.code,x.c.phone,x.k.no,x.k.item].some(v=>String(v||'').toLowerCase().includes(q))));
+  const tot=r2(rows.reduce((s,x)=>s+x.a,0)),inst=r2(rows.filter(x=>x.t==='قسط').reduce((s,x)=>s+x.a,0)),down=r2(tot-inst);
+  const cm={};rows.forEach(x=>{const id=x.c.id||'?';(cm[id]=cm[id]||{c:x.c,a:0,n:0,last:''});cm[id].a=r2(cm[id].a+x.a);cm[id].n++;if(x.d>cm[id].last)cm[id].last=x.d});
+  const cl=Object.values(cm).sort((a,b)=>b.a-a.a);
+  const lbl=f===t&&f?(f===td?'النهارده':fmtD(f)):`${f?'من '+fmtD(f):''}${f&&t?' ':''}${t?'إلى '+fmtD(t):''}`||'من البداية';
+  const inp='min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:10px';
+  const bar=`<div class="bar" style="margin:12px 0 0;flex-wrap:wrap">${pre.map(([id,l,a,b])=>`<button class="btn s${f===a&&t===b?' p':''}" data-colp="${id}" data-cf="${a}" data-ct="${b}">${l}</button>`).join('')}</div>
+   <div class="bar" style="margin:10px 0 0;flex-wrap:wrap"><span class="mut">أو اختار فترة:</span><label style="display:flex;align-items:center;gap:6px">من <input type="date" id="colF" value="${esc(f)}" style="${inp}"></label><label style="display:flex;align-items:center;gap:6px">إلى <input type="date" id="colT" value="${esc(t)}" style="${inp}"></label></div>`;
+  const cards=`<div class="cards"><div class="cd blue"><small>المحصّل ${esc(lbl)}</small><b>${money(tot)}</b><small>${N(rows.length)} دفعة من ${N(cl.length)} عميل</small></div><div class="cd"><small>أقساط</small><b>${money(inst)}</b></div><div class="cd"><small>مقدمات عقود</small><b>${money(down)}</b></div></div>`;
+  const tog=`<div class="rtabs" role="group" aria-label="طريقة العرض" style="margin:16px 0 10px">${[['cust','حسب العميل'],['pay','كل دفعة']].map(([v,l])=>`<button class="rtab${by===v?' on':''}" data-colby="${v}" aria-pressed="${by===v}">${l}</button>`).join('')}</div>`;
+  const srch=`<div class="bar" style="margin-top:0"><input id="q" type="search" placeholder="ابحث باسم العميل أو الكود أو رقم العقد" value="${esc(S.q)}" aria-label="بحث"></div>`;
+  const tbl=!rows.length?`<div class="empty" style="margin-top:12px"><h3>مفيش فلوس اتحصّلت في الفترة دي</h3></div>`
+   :by==='cust'?`<div class="scroll"><table class="ledger stack"><thead><tr><th>العميل</th><th>الكود</th><th class="r">عدد الدفعات</th><th>آخر دفعة</th><th class="r">دفع كام</th><th></th></tr></thead><tbody>
+    ${cl.map(r=>`<tr><td><b>${esc(r.c.name||'—')}</b></td><td class="num">${esc(r.c.code||'')}</td><td class="r num">${N(r.n)}</td><td class="num">${fmtD(r.last)}</td><td class="r num"><b style="color:var(--pr)">${money(r.a)}</b></td><td>${r.c.id?`<button class="btn s" data-open="${esc(r.c.id)}">العميل</button>`:''}</td></tr>`).join('')}</tbody></table></div>`
+   :`<div class="scroll"><table class="ledger stack"><thead><tr><th>التاريخ</th><th>العميل</th><th>العقد</th><th>النوع</th><th class="r">المبلغ</th><th></th></tr></thead><tbody>
+    ${rows.map(x=>`<tr><td class="num">${fmtD(x.d)}</td><td><b>${esc(x.c.name||'—')}</b> <small class="mut">كود ${esc(x.c.code||'')}</small></td><td><bdi dir="ltr" class="num">${esc(x.k.no)}</bdi>${x.k.item?` <small class="mut">${esc(x.k.item)}</small>`:''}</td><td>${x.t}${x.note?` <small class="mut">— ${esc(x.note)}</small>`:''}</td><td class="r num"><b style="color:var(--pr)">${money(x.a)}</b></td><td><button class="btn s" data-gk="${esc(x.k.id)}">العقد</button></td></tr>`).join('')}</tbody></table></div>`;
+  return `<button class="back" data-rt="fin" style="margin-top:0">→ المالية</button><h3 style="font-size:21px;margin:6px 0 0">المحصّل</h3><p class="mut" style="margin:4px 0 0">مين دفع ودفع كام في الفترة اللي تختارها.</p>${bar}${cards}${tog}${srch}${tbl}
+  <p class="mut" style="font-size:13px">المحصّل = دفعات الأقساط بتاريخ الدفع + مقدمات العقود بتاريخ الشراء.</p>`}
 function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.paid/t.val*100):0;const rt=S.rt||'cust';
   const lateC=S.customers.filter(c=>cStats(c).lateN>0).length,noK=S.customers.filter(c=>!S.contracts.some(k=>k.cid===c.id)).length;
-  const tabs=[['cust','العملاء'],['fin','المالية'],['app','التطبيق']].map(([id,l])=>`<button class="rtab${rt===id?' on':''}" data-rt="${id}" aria-pressed="${rt===id}">${l}</button>`).join('');
-  const body=rt==='fin'?`<div class="cards">
+  const tabs=[['cust','العملاء'],['fin','المالية'],['app','التطبيق']].map(([id,l])=>{const on=rt===id||(id==='fin'&&rt==='coll');return `<button class="rtab${on?' on':''}" data-rt="${id}" aria-pressed="${on}">${l}</button>`}).join('');
+  const body=rt==='coll'?collView():rt==='fin'?`<div class="cards">
    <button class="cd" data-rep="val"><small>إجمالي قيمة العقود</small><b>${money(t.val)}</b></button>
    <button class="cd blue" data-rep="paid"><small>إجمالي المحصّل</small><b>${money(t.paid)}</b></button>
    <button class="cd" data-rep="rem"><small>إجمالي المتبقي</small><b>${money(t.rem)}</b></button>
    <button class="cd red" data-rep="late"><small>المتأخرات</small><b>${money(t.late)}</b><small>${N(t.lateN)} قسط</small></button>
-   <button class="cd" data-rep="mon"><small>مستحق الشهر الحالي</small><b>${money(t.mon)}</b><small>${N(t.monN)} قسط</small></button></div>
+   <button class="cd" data-rep="mon"><small>مستحق الشهر الحالي</small><b>${money(t.mon)}</b><small>${N(t.monN)} قسط</small></button>
+   ${(()=>{const ms=today().slice(0,8)+'01',e=collEntries().filter(x=>x.d>=ms&&x.d<=today());return `<button class="cd blue" data-rt="coll" title="مين دفع ودفع كام في أي فترة"><small>المحصّل</small><b>${money(e.reduce((a,x)=>a+x.a,0))}</b><small>الشهر ده · ${N(e.length)} دفعة · اضغط للتفاصيل والفلتر</small></button>`})()}</div>
   <button class="cd" data-rep="pct" style="margin-top:14px;width:100%"><small>نسبة التحصيل من قيمة العقود: <b style="display:inline;font-size:18px">${N(pct)}٪</b></small><div class="prog" style="margin:10px 0 0"><i style="width:${pct}%"></i></div></button>`
   :rt==='app'?`<div class="cards">
    ${(()=>{const on=onlineNow().length;return `<button class="cd${on?' live':''}" data-a="online" title="عرض الأسماء"><small>نشط الآن</small><b>${N(on)}</b><small>${on?'فاتحين التطبيق دلوقتي · اضغط للأسماء':'مفيش حد فاتح دلوقتي'}</small></button>`})()}
@@ -929,7 +960,9 @@ document.addEventListener('click',e=>{
   if(t.dataset.a==='cashCount')return cashCount();
   if(t.dataset.a==='cashMonth'){S.cf=S.ct='';render();return}
   if(t.dataset.a==='cashAll'){S.cf=cashStart();S.ct='';render();return}
-  if(t.dataset.rt){S.rt=t.dataset.rt;render();return}
+  if(t.dataset.colp){S.colF=t.dataset.cf;S.colT=t.dataset.ct;render();return}
+  if(t.dataset.colby){S.colBy=t.dataset.colby;render();return}
+  if(t.dataset.rt){if(t.dataset.rt==='coll'&&S.rt!=='coll')S.q='';S.rt=t.dataset.rt;render();scrollTo(0,0);return}
   if(t.dataset.rep)return repList(t.dataset.rep);
   const a=t.dataset.a;
   if(a==='back'){S.cur=null;S.curK=null;S.tab='list';render();return}
@@ -953,7 +986,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.undo){const k=K(t.dataset.undo),j=+t.dataset.i;S.openK=k.id;setInstPaid(k.inst[j].id,r2(logged(k)[j]||0))}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr[data-open]')){S.cur=e.target.dataset.open;render()}});
-document.addEventListener('change',e=>{if(e.target.id==='sf'||e.target.id==='st'||e.target.id==='cf'||e.target.id==='ct'){S[e.target.id]=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.id==='colF'||e.target.id==='colT'){S[e.target.id]=e.target.value;render();return}if(e.target.id==='sf'||e.target.id==='st'||e.target.id==='cf'||e.target.id==='ct'){S[e.target.id]=e.target.value;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;S.focusQ=true;render();S.focusQ=false}});
 
 /* ---------- auth & load ---------- */
