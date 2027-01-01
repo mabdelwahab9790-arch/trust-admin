@@ -882,8 +882,8 @@ const loanName=l=>srcName(l.source)+(l.no?' ('+l.no+')':'');
 function loanStats(l){const mv=(S.cash||[]).filter(m=>m.loan===l.id),autoIn=l.d>=cashStart()?l.amount:0,pays=mv.filter(m=>m.dir==='out');
   const paid=r2(l.paidBefore+pays.reduce((s,m)=>s+m.p,0)),fees=r2(pays.reduce((s,m)=>s+m.fee,0)),got=r2(autoIn+mv.filter(m=>m.dir==='in').reduce((s,m)=>s+m.p,0)),rem=r2(Math.max(0,l.amount-paid));
   const last=pays.map(m=>m.d).sort().pop()||'';return {mv,autoIn,paid,fees,got,rem,n:pays.length,last,done:rem<=0.004,left:loanLeft(l,rem)}}
-// ميعاد القسط: أول قسط هو أول مرة ييجي فيها يوم الاستحقاق بعد تاريخ السلفة، وكل قسط مدفوع بيحرّك الميعاد شهر
-function dueAt(d,day,k){const [y,m,dd]=d.split('-').map(Number);let mi=(y*12+m-1)+(day>dd?0:1)+k;const yy=Math.floor(mi/12),mm=mi%12,last=new Date(yy,mm+1,0).getDate();return `${yy}-${String(mm+1).padStart(2,'0')}-${String(Math.min(day,last)).padStart(2,'0')}`}
+// ميعاد القسط: أول قسط في الشهر اللي بعد شهر السلفة في يوم الاستحقاق (زي كونتكت)، وكل قسط مدفوع بيحرّك الميعاد شهر
+function dueAt(d,day,k){const [y,m]=d.split('-').map(Number);let mi=(y*12+m-1)+1+k;const yy=Math.floor(mi/12),mm=mi%12,last=new Date(yy,mm+1,0).getDate();return `${yy}-${String(mm+1).padStart(2,'0')}-${String(Math.min(day,last)).padStart(2,'0')}`}
 function loanNextDue(l,s){if(!l.dueDay||!(l.monthly>0)||s.done)return null;const x=s.paid/l.monthly,c=Math.ceil(x-1e-9),k=c-x<0.02?c:Math.floor(x);if(l.months&&k>=l.months)return null;return dueAt(l.d,l.dueDay,k)}
 // الأقساط الفاضلة: فرق تقريب صغير (أقل من 2٪ من القسط) مش بيتحسب قسط زيادة، والمبلغ المتبقي نفسه بيفضل بالظبط
 function loanLeft(l,rem){if(!(l.monthly>0)||rem<=0.004)return null;const x=rem/l.monthly,f=Math.floor(x);let n=x-f<0.02?f:Math.ceil(x);n=Math.max(1,n);return l.months?Math.min(n,l.months):n}
