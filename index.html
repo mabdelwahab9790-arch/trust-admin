@@ -257,8 +257,8 @@ async function reload(){
     S.cash=cm.map(m=>({id:m.id,d:m.d,dir:m.dir,cat:m.cat,p:+m.amount,fee:+m.fee||0,a:r2(+m.amount+(+m.fee||0)),loan:m.loan_id||'',note:m.note||'',created:Date.parse(m.created_at)}));S.cashErr=''}catch(e){S.cash=[];S.cashErr=errMsg(e)}
   try{S.srcs=(await fetchAll('loan_sources','id,name,created_at','created_at')).map(x=>({id:x.id,name:x.name}));S.srcErr=''}catch(e){S.srcs=[];S.srcErr=errMsg(e)}
   try{let lr;const LB='id,no,source_id,d,amount,monthly,months,paid_before,note,created_at';
-    try{lr=await fetchAll('loans',LB+',contract_ids,due_day','d');S.loanK=true;S.loanDue=true}catch(_){S.loanDue=false;try{lr=await fetchAll('loans',LB+',contract_ids','d');S.loanK=true}catch(_2){lr=await fetchAll('loans',LB,'d');S.loanK=false}}
-    S.loans=lr.map(l=>({id:l.id,no:l.no||'',source:l.source_id||'',kids:l.contract_ids||[],d:l.d,amount:+l.amount,monthly:l.monthly==null?null:+l.monthly,months:l.months==null?null:+l.months,paidBefore:+l.paid_before||0,dueDay:l.due_day==null?null:+l.due_day,note:l.note||'',created:Date.parse(l.created_at)}));S.loansErr=''}catch(e){S.loans=[];S.loansErr=errMsg(e)}
+    S.loanFD=false;try{lr=await fetchAll('loans',LB+',contract_ids,due_day,first_due','d');S.loanK=true;S.loanDue=true;S.loanFD=true}catch(_0){try{lr=await fetchAll('loans',LB+',contract_ids,due_day','d');S.loanK=true;S.loanDue=true}catch(_){S.loanDue=false;try{lr=await fetchAll('loans',LB+',contract_ids','d');S.loanK=true}catch(_2){lr=await fetchAll('loans',LB,'d');S.loanK=false}}}
+    S.loans=lr.map(l=>({id:l.id,no:l.no||'',source:l.source_id||'',kids:l.contract_ids||[],d:l.d,amount:+l.amount,monthly:l.monthly==null?null:+l.monthly,months:l.months==null?null:+l.months,paidBefore:+l.paid_before||0,dueDay:l.due_day==null?null:+l.due_day,firstDue:l.first_due||null,note:l.note||'',created:Date.parse(l.created_at)}));S.loansErr=''}catch(e){S.loans=[];S.loansErr=errMsg(e)}
   S.pushC=new Set(subs.map(s=>s.customer_id));
   S.offers=os;
   S.customers=cs.map(c=>({id:c.id,code:c.code,name:c.name,phone:c.phone||'',nid:c.nid||'',work:c.work||'',guar:c.guar||'',addr:c.addr||'',notes:c.notes||'',created:Date.parse(c.created_at),hasPin:!!c.pin_hash,last:c.last_login_at||'',seen:c.last_seen_at||'',logins:+c.login_count||0,fails:+c.pin_fail||0,locked:c.pin_locked_until&&Date.parse(c.pin_locked_until)>Date.now()?c.pin_locked_until:''}));
@@ -884,7 +884,12 @@ function loanStats(l){const mv=(S.cash||[]).filter(m=>m.loan===l.id),autoIn=l.d>
   const last=pays.map(m=>m.d).sort().pop()||'';return {mv,autoIn,paid,fees,got,rem,n:pays.length,last,done:rem<=0.004,left:loanLeft(l,rem)}}
 // ميعاد القسط: أول قسط في الشهر اللي بعد شهر السلفة في يوم الاستحقاق (زي كونتكت)، وكل قسط مدفوع بيحرّك الميعاد شهر
 function dueAt(d,day,k){const [y,m]=d.split('-').map(Number);let mi=(y*12+m-1)+1+k;const yy=Math.floor(mi/12),mm=mi%12,last=new Date(yy,mm+1,0).getDate();return `${yy}-${String(mm+1).padStart(2,'0')}-${String(Math.min(day,last)).padStart(2,'0')}`}
-function loanNextDue(l,s){if(!l.dueDay||!(l.monthly>0)||s.done)return null;const x=s.paid/l.monthly,c=Math.ceil(x-1e-9),k=c-x<0.02?c:Math.floor(x);if(l.months&&k>=l.months)return null;return dueAt(l.d,l.dueDay,k)}
+// عدد الأقساط المدفوعة (فرق تقريب صغير مايتحسبش)
+function paidK(paid,mo){if(!(mo>0))return 0;const x=paid/mo,c=Math.ceil(x-1e-9);return c-x<0.02?c:Math.floor(x)}
+// تاريخ + عدد شهور، واليوم بيتقص لآخر الشهر لو أقصر
+function addMo(fd,k,day){const [y,m,dd]=fd.split('-').map(Number),mi=y*12+m-1+k,yy=Math.floor(mi/12),mm=mi%12,last=new Date(yy,mm+1,0).getDate();return `${yy}-${String(mm+1).padStart(2,'0')}-${String(Math.min(day||dd,last)).padStart(2,'0')}`}
+// first_due = تاريخ القسط الجاي وقت الحفظ ناقص الأقساط المدفوعة ساعتها، فكل سداد بعد كده بيحرّك الميعاد شهر
+function loanNextDue(l,s){if(!(l.firstDue||l.dueDay)||!(l.monthly>0)||s.done)return null;const k=paidK(s.paid,l.monthly);if(l.months&&k>=l.months)return null;return l.firstDue?addMo(l.firstDue,k,l.dueDay):dueAt(l.d,l.dueDay,k)}
 // الأقساط الفاضلة: فرق تقريب صغير (أقل من 2٪ من القسط) مش بيتحسب قسط زيادة، والمبلغ المتبقي نفسه بيفضل بالظبط
 function loanLeft(l,rem){if(!(l.monthly>0)||rem<=0.004)return null;const x=rem/l.monthly,f=Math.floor(x);let n=x-f<0.02?f:Math.ceil(x);n=Math.max(1,n);return l.months?Math.min(n,l.months):n}
 function finView(){
@@ -923,7 +928,8 @@ function loanForm(l){
    <label>المبلغ الصافي (من غير فوايد)<input name="amount" type="number" min="0.01" step="any" required value="${l?l.amount:''}" placeholder="كام جنيه"></label>
    <label>عدد الشهور (لو بالتقسيط)<input name="months" type="number" min="1" step="1" value="${l&&l.months!=null?l.months:''}" placeholder="سيبها فاضية لو مش بالتقسيط"></label>
    <label>القسط الشهري (بيتحسب لوحده)<input name="monthly" type="number" readonly tabindex="-1" style="background:var(--soft);font-weight:600" value="${l&&l.monthly!=null?l.monthly:''}" placeholder="الإجمالي ÷ عدد الشهور"></label>
-   ${S.loanDue?`<label id="ddL">يوم استحقاق القسط في الشهر<input name="dd" type="number" min="1" max="31" step="1" value="${l&&l.dueDay?l.dueDay:''}" placeholder="مثال: 5"><small class="mut" id="ddH">سيبها فاضية لو مش عارفه</small></label>`:''}
+   ${S.loanFD?`<label id="ndL">تاريخ القسط الجاي (اختياري)<input name="nd" type="date" value="${l?(loanNextDue(l,loanStats(l))||''):''}"><small class="mut">اكتبه زي ما هو عند الجهة (كونتكت مثلًا)، وكل سداد بيتسجل بعد كده بيحرّكه شهر</small></label>`:''}
+   ${S.loanDue&&!S.loanFD?`<label id="ddL">يوم استحقاق القسط في الشهر<input name="dd" type="number" min="1" max="31" step="1" value="${l&&l.dueDay?l.dueDay:''}" placeholder="مثال: 5"><small class="mut" id="ddH">سيبها فاضية لو مش عارفه</small></label>`:''}
    <label id="pnL">عدد الأقساط المدفوعة قبل التسجيل<input name="pn" type="number" min="0" step="1" value="${l&&l.paidBefore&&l.months?Math.round(l.paidBefore/(l.amount/l.months)):''}" placeholder="0"><small class="mut" id="pnH">لسلفة قديمة اتسدد منها أقساط قبل ما تبدأ الخزنة</small></label>
    <label id="pbL">اتسدد منها قبل التسجيل<input name="pb" type="number" min="0" step="any" value="${l&&l.paidBefore?l.paidBefore:''}" placeholder="0"><small class="mut">لسلفة قديمة اتسدد منها جزء قبل ما تبدأ الخزنة</small></label>
    <label class="full">ملاحظة (اختياري)<input name="note" value="${esc(l?l.note:'')}" placeholder="مثال: رقم العقد عند كونتكت CT-88213"></label></div>
@@ -934,7 +940,7 @@ function loanForm(l){
     // بالتقسيط: بتكتب عدد الأقساط المدفوعة، والمبلغ المدفوع بيتحسب لوحده. من غير تقسيط: بتكتب المبلغ
     const pnI=b.querySelector('[name=pn]'),pnL=b.querySelector('#pnL'),pbL=b.querySelector('#pbL'),pnH=b.querySelector('#pnH');
     const calcPn=()=>{calcMo();const n=Math.round(parseFloat(mnI.value)||0),a=parseFloat(amI.value)||0,k=Math.round(parseFloat(pnI.value)||0);pnL.style.display=n>0?'':'none';pbL.style.display=n>0?'none':'';
-      const ddL=b.querySelector('#ddL');if(ddL){ddL.style.display=n>0?'':'none';const dv=Math.round(parseFloat(b.querySelector('[name=dd]').value)||0),dt=b.querySelector('[name=d]').value;b.querySelector('#ddH').textContent=n>0&&dv>=1&&dv<=31&&dt?`أول قسط ${fmtD(dueAt(dt,dv,0))}${k>0&&k<n?' · القسط الجاي '+fmtD(dueAt(dt,dv,k)):''}`:'سيبها فاضية لو مش عارفه'}
+      {const ndL=b.querySelector('#ndL');if(ndL)ndL.style.display=n>0?'':'none'}const ddL=b.querySelector('#ddL');if(ddL){ddL.style.display=n>0?'':'none';const dv=Math.round(parseFloat(b.querySelector('[name=dd]').value)||0),dt=b.querySelector('[name=d]').value;b.querySelector('#ddH').textContent=n>0&&dv>=1&&dv<=31&&dt?`أول قسط ${fmtD(dueAt(dt,dv,0))}${k>0&&k<n?' · القسط الجاي '+fmtD(dueAt(dt,dv,k)):''}`:'سيبها فاضية لو مش عارفه'}
       pnH.textContent=n>0&&a>0&&k>0&&k<=n?`المدفوع ${money(r2(a*k/n))} · الباقي ${n-k} قسط`:'لسلفة قديمة اتسدد منها أقساط قبل ما تبدأ الخزنة'};
     amI.addEventListener('input',calcPn);mnI.addEventListener('input',calcPn);pnI.addEventListener('input',calcPn);b.querySelector('[name=d]').addEventListener('change',calcPn);{const ddI=b.querySelector('[name=dd]');if(ddI)ddI.addEventListener('input',calcPn)}calcPn();
     const noI=b.querySelector('[name=no]'),dI=b.querySelector('[name=d]'),fresh=!(l&&l.no);
@@ -947,10 +953,11 @@ function loanForm(l){
     if(fresh)dI.addEventListener('change',()=>{noI.value=loanNo(dI.value,l&&l.id)});
     b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();if(fresh)noI.value=loanNo(dI.value,l&&l.id);const er=b.querySelector('#err'),am=r2(parseFloat(val(b,'amount'))||0),mn=val(b,'months'),mo=(calcMo(),val(b,'monthly')),nM=Math.round(+mn||0),pk=Math.round(parseFloat(val(b,'pn'))||0);
       if(am<=0){er.textContent='اكتب مبلغ صحيح';return}if(nM>0&&(pk<0||pk>nM)){er.textContent='عدد الأقساط المدفوعة لازم يكون بين صفر وعدد الشهور';return}
-      const pb=nM>0?r2(am*pk/nM):r2(parseFloat(val(b,'pb'))||0),ddv=S.loanDue&&nM>0?Math.round(parseFloat(val(b,'dd'))||0):0;
+      const pb=nM>0?r2(am*pk/nM):r2(parseFloat(val(b,'pb'))||0);let ddv=S.loanDue&&!S.loanFD&&nM>0?Math.round(parseFloat(val(b,'dd'))||0):0,fdv=null;
+      if(S.loanFD){const nd=nM>0?val(b,'nd'):'';if(nd){const rp=l?(S.cash||[]).filter(m=>m.loan===l.id&&m.dir==='out').reduce((s2,m)=>s2+m.p,0):0,kk=paidK(pb+rp,am/nM);ddv=+nd.slice(8,10);fdv=addMo(nd,-kk,ddv)}else ddv=0}
       if(ddv&&(ddv<1||ddv>31)){er.textContent='يوم الاستحقاق لازم يكون من 1 لـ 31';return}if(pb<0||pb>am){er.textContent='المسدد قبل التسجيل لازم يكون بين صفر ومبلغ السلفة';return}
       if(!val(b,'source')){er.textContent='اختار المصدر';return}
-      const row={...(S.loanK?{contract_ids:[...kSel]}:{}),...(S.loanDue?{due_day:ddv||null}:{}),source_id:val(b,'source'),no:val(b,'no')||null,d:val(b,'d'),amount:am,monthly:mo===''?null:+mo,months:mn===''?null:Math.round(+mn),paid_before:pb,note:val(b,'note')||null};close();
+      const row={...(S.loanK?{contract_ids:[...kSel]}:{}),...(S.loanDue?{due_day:ddv||null}:{}),...(S.loanFD?{first_due:fdv}:{}),source_id:val(b,'source'),no:val(b,'no')||null,d:val(b,'d'),amount:am,monthly:mo===''?null:+mo,months:mn===''?null:Math.round(+mn),paid_before:pb,note:val(b,'note')||null};close();
       act(async()=>{const {error}=l?await sb.from('loans').update(row).eq('id',l.id):await sb.from('loans').insert({id:uid(),...row});if(error)throw error},'تم حفظ السلفة')};
     const d=b.querySelector('#del');if(d)d.onclick=()=>{if(loanStats(l).mv.length){b.querySelector('#err').textContent='السلفة دي عليها حركات في الخزنة. امسح الحركات الأول';return}ask(`حذف السلفة ${loanName(l)}؟`,()=>act(async()=>{const {error}=await sb.from('loans').delete().eq('id',l.id);if(error)throw error},'تم حذف السلفة'))};
   })}
