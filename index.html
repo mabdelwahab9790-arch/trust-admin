@@ -914,12 +914,16 @@ function loanForm(l){
    <label>المصدر<select name="source" required><option value="">اختار المصدر</option>${(S.srcs||[]).map(x=>`<option value="${esc(x.id)}"${l&&l.source===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>${(S.srcs||[]).length?'':'<small style="color:var(--red)">مفيش مصادر. ضيف مصدر الأول من زرار "إضافة مصدر".</small>'}</label>
    ${S.loanK?`<div class="full"><label>العقود المرتبطة (اختياري)<input name="kq" type="search" placeholder="ابحث برقم العقد أو اسم العميل أو الجهاز" autocomplete="off"></label><div id="kchips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"></div><div id="klist" class="pick" style="max-height:180px"></div><small class="mut">علّم على العقد أو العقود اللي السلفة دي اتاخدت علشان أجهزتها، أو سيبها فاضية.</small></div>`:''}
    <label>التاريخ<input name="d" type="date" required value="${l?l.d:today()}"></label>
-   <label>المبلغ<input name="amount" type="number" min="0.01" step="any" required value="${l?l.amount:''}" placeholder="كام جنيه"></label>
-   <label>القسط الشهري (لو بالتقسيط)<input name="monthly" type="number" min="0" step="any" value="${l&&l.monthly!=null?l.monthly:''}" placeholder="سيبها فاضية لو مش بالتقسيط"></label>
-   <label>عدد الشهور (اختياري)<input name="months" type="number" min="1" step="1" value="${l&&l.months!=null?l.months:''}"></label>
+   <label>المبلغ الإجمالي<input name="amount" type="number" min="0.01" step="any" required value="${l?l.amount:''}" placeholder="كام جنيه"></label>
+   <label>عدد الشهور (لو بالتقسيط)<input name="months" type="number" min="1" step="1" value="${l&&l.months!=null?l.months:''}" placeholder="سيبها فاضية لو مش بالتقسيط"></label>
+   <label>القسط الشهري (بيتحسب لوحده)<input name="monthly" type="number" readonly tabindex="-1" style="background:var(--soft);font-weight:600" value="${l&&l.monthly!=null?l.monthly:''}" placeholder="الإجمالي ÷ عدد الشهور"></label>
    <label>اتسدد منها قبل التسجيل<input name="pb" type="number" min="0" step="any" value="${l&&l.paidBefore?l.paidBefore:''}" placeholder="0"><small class="mut">لسلفة قديمة اتسدد منها جزء قبل ما تبدأ الخزنة</small></label>
    <label class="full">ملاحظة (اختياري)<input name="note" value="${esc(l?l.note:'')}" placeholder="مثال: رقم العقد عند كونتكت CT-88213"></label></div>
    <div class="err" id="err"></div><div class="foot"><button class="btn p">حفظ</button>${l?'<button type="button" class="btn d" id="del">حذف</button>':''}<button type="button" class="btn" data-x>إلغاء</button></div></form>`,b=>{
+    // القسط الشهري = الإجمالي ÷ عدد الشهور
+    const amI=b.querySelector('[name=amount]'),mnI=b.querySelector('[name=months]'),moI=b.querySelector('[name=monthly]');
+    const calcMo=()=>{const a=parseFloat(amI.value)||0,n=Math.round(parseFloat(mnI.value)||0);moI.value=a>0&&n>0?r2(a/n):''};
+    amI.addEventListener('input',calcMo);mnI.addEventListener('input',calcMo);calcMo();
     const noI=b.querySelector('[name=no]'),dI=b.querySelector('[name=d]'),fresh=!(l&&l.no);
     const kq=b.querySelector('[name=kq]'),kSel=new Set((l&&l.kids||[]).filter(id=>S.contracts.some(k=>k.id===id)));
     const kLbl=k=>`<bdi dir="ltr">${esc(k.no)}</bdi> — ${esc(custOf(k).name||'')} — ${esc(k.item||'')}`;
@@ -928,7 +932,7 @@ function loanForm(l){
     if(kq){kq.addEventListener('input',kDraw);b.querySelector('#klist').addEventListener('change',e=>{const id=e.target.dataset.kc;if(!id)return;e.target.checked?kSel.add(id):kSel.delete(id);kDraw()});b.querySelector('#kchips').addEventListener('click',e=>{const x=e.target.closest('[data-kx]');if(x){kSel.delete(x.dataset.kx);kDraw()}});kDraw()}
     // السنة في الرقم بتمشي مع تاريخ السلفة، لحد ما الرقم يتحفظ
     if(fresh)dI.addEventListener('change',()=>{noI.value=loanNo(dI.value,l&&l.id)});
-    b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();if(fresh)noI.value=loanNo(dI.value,l&&l.id);const er=b.querySelector('#err'),am=r2(parseFloat(val(b,'amount'))||0),pb=r2(parseFloat(val(b,'pb'))||0),mo=val(b,'monthly'),mn=val(b,'months');
+    b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();if(fresh)noI.value=loanNo(dI.value,l&&l.id);const er=b.querySelector('#err'),am=r2(parseFloat(val(b,'amount'))||0),pb=r2(parseFloat(val(b,'pb'))||0),mn=val(b,'months'),mo=(calcMo(),val(b,'monthly'));
       if(am<=0){er.textContent='اكتب مبلغ صحيح';return}if(pb<0||pb>am){er.textContent='المسدد قبل التسجيل لازم يكون بين صفر ومبلغ السلفة';return}
       if(!val(b,'source')){er.textContent='اختار المصدر';return}
       const row={...(S.loanK?{contract_ids:[...kSel]}:{}),source_id:val(b,'source'),no:val(b,'no')||null,d:val(b,'d'),amount:am,monthly:mo===''?null:+mo,months:mn===''?null:Math.round(+mn),paid_before:pb,note:val(b,'note')||null};close();
