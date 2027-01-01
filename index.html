@@ -387,7 +387,7 @@ function home(){const t=totals();
    <button class="hb pri" data-a="newCust">${IC.user}<b>عميل جديد</b><small>إضافة عميل بكود جديد</small></button>
    <button class="hb pri" data-a="pickK">${IC.doc}<b>عقد جديد</b><small>لعميل موجود</small></button>
    <button class="hb" data-go="list">${IC.users}<b>العملاء</b><small>${N(t.cust)} عميل</small></button>
-   <button class="hb" data-go="month">${IC.cal}<b>مستحق الشهر الحالي</b><small>إيرادات ${money(t.mon)} · مصروفات ${money(t.exp)}</small></button>
+   <button class="hb" data-go="month">${IC.cal}<b>مستحقات الشهر</b><small>إيرادات ${money(t.mon)} · مصروفات ${money(t.exp)}</small></button>
    <button class="hb" data-go="acc">${IC.calc}<b>الحسابات</b><small>المبيعات والخزنة والتمويل</small></button>
    <button class="hb" data-go="stats">${IC.chart}<b>التقارير</b><small>أرقام الدفتر كله</small></button>
    <button class="hb wide" data-go="offers">${IC.gift}<b>العروض</b><small>${N((S.offers||[]).filter(o=>o.active).length)} عرض ظاهر للعملاء</small></button></div></div>`}
@@ -466,8 +466,8 @@ function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.pa
    <button class="cd blue" data-rep="paid"><small>إجمالي المحصّل</small><b>${money(t.paid)}</b></button>
    <button class="cd" data-rep="rem"><small>إجمالي المتبقي</small><b>${money(t.rem)}</b></button>
    <button class="cd red" data-rep="late"><small>المتأخرات</small><b>${money(t.late)}</b><small>${N(t.lateN)} قسط</small></button>
-   <button class="cd" data-rep="mon"><small>مستحق الشهر: إيرادات</small><b>${money(t.mon)}</b><small>${N(t.monN)} قسط عملاء</small></button>
-   <button class="cd red" data-rep="mon"><small>مستحق الشهر: مصروفات</small><b>${money(t.exp)}</b><small>${N(t.expN)} سلفة</small></button>
+   <button class="cd" data-rep="mon"><small>مستحقات الشهر: إيرادات</small><b>${money(t.mon)}</b><small>${N(t.monN)} قسط عملاء</small></button>
+   <button class="cd red" data-rep="mon"><small>مستحقات الشهر: مصروفات</small><b>${money(t.exp)}</b><small>${N(t.expN)} سلفة</small></button>
    ${(()=>{const ms=today().slice(0,8)+'01',e=collEntries().filter(x=>x.d>=ms&&x.d<=today());return `<button class="cd blue" data-rt="coll" title="مين دفع ودفع كام في أي فترة"><small>المحصّل</small><b>${money(e.reduce((a,x)=>a+x.a,0))}</b><small>الشهر ده · ${N(e.length)} دفعة · اضغط للتفاصيل والفلتر</small></button>`})()}</div>
   <button class="cd" data-rep="pct" style="margin-top:14px;width:100%"><small>نسبة التحصيل من قيمة العقود: <b style="display:inline;font-size:18px">${N(pct)}٪</b></small><div class="prog" style="margin:10px 0 0"><i style="width:${pct}%"></i></div></button>`
   :rt==='app'?`<div class="cards">
@@ -528,7 +528,7 @@ function dueList(late){
   </tbody></table>`;
 }
 
-// مستحق الشهر الحالي: خانة إيرادات (أقساط العملاء) وخانة مصروفات (أقساط السلف)
+// مستحقات الشهر: خانة إيرادات (أقساط العملاء) وخانة مصروفات (أقساط السلف)
 function monthDue(items,ms,me){const tot=r2(items.reduce((s,x)=>s+rem(x.i),0)),lx=loanMonthDue(me),ex=r2(lx.reduce((a,x)=>a+x.a,0)),t=today();
   const inT=items.length?`<div class="scroll"><table class="ledger stack"><thead><tr><th>الكود</th><th>العميل</th><th>التليفون</th><th>العقد</th><th>القسط</th><th>الاستحقاق</th><th class="r">المتبقي</th><th></th></tr></thead><tbody>
   ${items.map(({k,i})=>{const c=custOf(k);return `<tr><td class="code num">${esc(c.code)}</td><td><a href="#" data-open="${esc(c.id)}" style="color:inherit"><b>${esc(c.name)}</b></a></td><td class="num">${esc(c.phone)}</td><td class="num"><bdi dir="ltr">${esc(k.no)}</bdi></td><td class="num">${N(i.n)} من ${N(k.inst.length)}</td><td class="num">${fmtD(i.due)}</td><td class="r num"><b>${money(rem(i))}</b></td><td><button class="btn s" data-gk="${esc(k.id)}">تفاصيل</button></td></tr>`}).join('')}
