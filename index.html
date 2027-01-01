@@ -919,13 +919,18 @@ function loanForm(l){
    <label>المبلغ الصافي (من غير فوايد)<input name="amount" type="number" min="0.01" step="any" required value="${l?l.amount:''}" placeholder="كام جنيه"></label>
    <label>عدد الشهور (لو بالتقسيط)<input name="months" type="number" min="1" step="1" value="${l&&l.months!=null?l.months:''}" placeholder="سيبها فاضية لو مش بالتقسيط"></label>
    <label>القسط الشهري (بيتحسب لوحده)<input name="monthly" type="number" readonly tabindex="-1" style="background:var(--soft);font-weight:600" value="${l&&l.monthly!=null?l.monthly:''}" placeholder="الإجمالي ÷ عدد الشهور"></label>
-   <label>اتسدد منها قبل التسجيل<input name="pb" type="number" min="0" step="any" value="${l&&l.paidBefore?l.paidBefore:''}" placeholder="0"><small class="mut">لسلفة قديمة اتسدد منها جزء قبل ما تبدأ الخزنة</small></label>
+   <label id="pnL">عدد الأقساط المدفوعة قبل التسجيل<input name="pn" type="number" min="0" step="1" value="${l&&l.paidBefore&&l.months?Math.round(l.paidBefore/(l.amount/l.months)):''}" placeholder="0"><small class="mut" id="pnH">لسلفة قديمة اتسدد منها أقساط قبل ما تبدأ الخزنة</small></label>
+   <label id="pbL">اتسدد منها قبل التسجيل<input name="pb" type="number" min="0" step="any" value="${l&&l.paidBefore?l.paidBefore:''}" placeholder="0"><small class="mut">لسلفة قديمة اتسدد منها جزء قبل ما تبدأ الخزنة</small></label>
    <label class="full">ملاحظة (اختياري)<input name="note" value="${esc(l?l.note:'')}" placeholder="مثال: رقم العقد عند كونتكت CT-88213"></label></div>
    <div class="err" id="err"></div><div class="foot"><button class="btn p">حفظ</button>${l?'<button type="button" class="btn d" id="del">حذف</button>':''}<button type="button" class="btn" data-x>إلغاء</button></div></form>`,b=>{
     // القسط الشهري = الإجمالي ÷ عدد الشهور
     const amI=b.querySelector('[name=amount]'),mnI=b.querySelector('[name=months]'),moI=b.querySelector('[name=monthly]');
     const calcMo=()=>{const a=parseFloat(amI.value)||0,n=Math.round(parseFloat(mnI.value)||0);moI.value=a>0&&n>0?r2(a/n):''};
-    amI.addEventListener('input',calcMo);mnI.addEventListener('input',calcMo);calcMo();
+    // بالتقسيط: بتكتب عدد الأقساط المدفوعة، والمبلغ المدفوع بيتحسب لوحده. من غير تقسيط: بتكتب المبلغ
+    const pnI=b.querySelector('[name=pn]'),pnL=b.querySelector('#pnL'),pbL=b.querySelector('#pbL'),pnH=b.querySelector('#pnH');
+    const calcPn=()=>{calcMo();const n=Math.round(parseFloat(mnI.value)||0),a=parseFloat(amI.value)||0,k=Math.round(parseFloat(pnI.value)||0);pnL.style.display=n>0?'':'none';pbL.style.display=n>0?'none':'';
+      pnH.textContent=n>0&&a>0&&k>0&&k<=n?`المدفوع ${money(r2(a*k/n))} · الباقي ${n-k} قسط`:'لسلفة قديمة اتسدد منها أقساط قبل ما تبدأ الخزنة'};
+    amI.addEventListener('input',calcPn);mnI.addEventListener('input',calcPn);pnI.addEventListener('input',calcPn);calcPn();
     const noI=b.querySelector('[name=no]'),dI=b.querySelector('[name=d]'),fresh=!(l&&l.no);
     const kq=b.querySelector('[name=kq]'),kSel=new Set((l&&l.kids||[]).filter(id=>S.contracts.some(k=>k.id===id)));
     const kLbl=k=>`<bdi dir="ltr">${esc(k.no)}</bdi> — ${esc(custOf(k).name||'')} — ${esc(k.item||'')}`;
@@ -934,8 +939,9 @@ function loanForm(l){
     if(kq){kq.addEventListener('input',kDraw);b.querySelector('#klist').addEventListener('change',e=>{const id=e.target.dataset.kc;if(!id)return;e.target.checked?kSel.add(id):kSel.delete(id);kDraw()});b.querySelector('#kchips').addEventListener('click',e=>{const x=e.target.closest('[data-kx]');if(x){kSel.delete(x.dataset.kx);kDraw()}});kDraw()}
     // السنة في الرقم بتمشي مع تاريخ السلفة، لحد ما الرقم يتحفظ
     if(fresh)dI.addEventListener('change',()=>{noI.value=loanNo(dI.value,l&&l.id)});
-    b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();if(fresh)noI.value=loanNo(dI.value,l&&l.id);const er=b.querySelector('#err'),am=r2(parseFloat(val(b,'amount'))||0),pb=r2(parseFloat(val(b,'pb'))||0),mn=val(b,'months'),mo=(calcMo(),val(b,'monthly'));
-      if(am<=0){er.textContent='اكتب مبلغ صحيح';return}if(pb<0||pb>am){er.textContent='المسدد قبل التسجيل لازم يكون بين صفر ومبلغ السلفة';return}
+    b.querySelector('#f').onsubmit=ev=>{ev.preventDefault();if(fresh)noI.value=loanNo(dI.value,l&&l.id);const er=b.querySelector('#err'),am=r2(parseFloat(val(b,'amount'))||0),mn=val(b,'months'),mo=(calcMo(),val(b,'monthly')),nM=Math.round(+mn||0),pk=Math.round(parseFloat(val(b,'pn'))||0);
+      if(am<=0){er.textContent='اكتب مبلغ صحيح';return}if(nM>0&&(pk<0||pk>nM)){er.textContent='عدد الأقساط المدفوعة لازم يكون بين صفر وعدد الشهور';return}
+      const pb=nM>0?r2(am*pk/nM):r2(parseFloat(val(b,'pb'))||0);if(pb<0||pb>am){er.textContent='المسدد قبل التسجيل لازم يكون بين صفر ومبلغ السلفة';return}
       if(!val(b,'source')){er.textContent='اختار المصدر';return}
       const row={...(S.loanK?{contract_ids:[...kSel]}:{}),source_id:val(b,'source'),no:val(b,'no')||null,d:val(b,'d'),amount:am,monthly:mo===''?null:+mo,months:mn===''?null:Math.round(+mn),paid_before:pb,note:val(b,'note')||null};close();
       act(async()=>{const {error}=l?await sb.from('loans').update(row).eq('id',l.id):await sb.from('loans').insert({id:uid(),...row});if(error)throw error},'تم حفظ السلفة')};
