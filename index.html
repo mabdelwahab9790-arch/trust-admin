@@ -314,12 +314,18 @@ function allocate(k,a,from){const out=[];for(let j=Math.max(0,from);j<k.inst.len
 const custOf=k=>S.customers.find(c=>c.id===k.cid)||{};
 
 /* ---------- render ---------- */
+// مصروفات الشهر: أقساط السلف اللي ميعادها لحد آخر الشهر، والسلف اللي من غير تاريخ استحقاق (بالتقسيط: قسط شهر، من غير تقسيط: المتبقي كله)
+function loanMonthDue(me){const out=[];(S.loans||[]).forEach(l=>{const s=loanStats(l);if(s.done)return;const has=(l.firstDue||l.dueDay)&&l.monthly>0;
+  if(has){const nd=loanNextDue(l,s);if(nd&&nd<=me)out.push({l,s,due:nd,a:r2(Math.min(l.monthly,s.rem))})}
+  else out.push({l,s,due:null,a:l.monthly>0?r2(Math.min(l.monthly,s.rem)):s.rem})});
+  return out.sort((a,b)=>(a.due?0:1)-(b.due?0:1)||(a.due||'').localeCompare(b.due||''))}
 function paidThisMonth(ms,me){return new Set(S.contracts.filter(k=>(k.pays||[]).some(p=>p.d>=ms&&p.d<=me)).map(k=>k.id))}
 function totals(){
-  const t={cust:S.customers.length,k:S.contracts.length,act:0,done:0,val:0,paid:0,rem:0,late:0,lateN:0,mon:0,monN:0};
+  const t={cust:S.customers.length,k:S.contracts.length,act:0,done:0,val:0,paid:0,rem:0,late:0,lateN:0,mon:0,monN:0,exp:0,expN:0};
   const ms=today().slice(0,8)+'01',d=parse(today()),me=ymd(new Date(d.getFullYear(),d.getMonth()+1,0)),pm=paidThisMonth(ms,me);
   S.contracts.forEach(k=>{const s=kStats(k);t.val+=s.total;t.paid+=s.paid;t.rem+=s.rem;t.late+=s.late;t.lateN+=s.lateN;if(s.done)t.done++;else t.act++;
     if(!pm.has(k.id))(k.inst||[]).forEach(i=>{if(rem(i)>0.004&&i.due>=ms&&i.due<=me){t.mon+=rem(i);t.monN++}})});
+  const lx=loanMonthDue(me);t.exp=r2(lx.reduce((a,x)=>a+x.a,0));t.expN=lx.length;
   return t}
 const N=n=>n.toLocaleString('ar-EG');
 const IC={
@@ -381,7 +387,7 @@ function home(){const t=totals();
    <button class="hb pri" data-a="newCust">${IC.user}<b>عميل جديد</b><small>إضافة عميل بكود جديد</small></button>
    <button class="hb pri" data-a="pickK">${IC.doc}<b>عقد جديد</b><small>لعميل موجود</small></button>
    <button class="hb" data-go="list">${IC.users}<b>العملاء</b><small>${N(t.cust)} عميل</small></button>
-   <button class="hb" data-go="month">${IC.cal}<b>مستحق الشهر الحالي</b><small>${t.monN?`${N(t.monN)} قسط — ${money(t.mon)}`:'مفيش أقساط'}</small></button>
+   <button class="hb" data-go="month">${IC.cal}<b>مستحق الشهر الحالي</b><small>إيرادات ${money(t.mon)} · مصروفات ${money(t.exp)}</small></button>
    <button class="hb" data-go="acc">${IC.calc}<b>الحسابات</b><small>المبيعات والخزنة والتمويل</small></button>
    <button class="hb" data-go="stats">${IC.chart}<b>التقارير</b><small>أرقام الدفتر كله</small></button>
    <button class="hb wide" data-go="offers">${IC.gift}<b>العروض</b><small>${N((S.offers||[]).filter(o=>o.active).length)} عرض ظاهر للعملاء</small></button></div></div>`}
@@ -460,7 +466,8 @@ function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.pa
    <button class="cd blue" data-rep="paid"><small>إجمالي المحصّل</small><b>${money(t.paid)}</b></button>
    <button class="cd" data-rep="rem"><small>إجمالي المتبقي</small><b>${money(t.rem)}</b></button>
    <button class="cd red" data-rep="late"><small>المتأخرات</small><b>${money(t.late)}</b><small>${N(t.lateN)} قسط</small></button>
-   <button class="cd" data-rep="mon"><small>مستحق الشهر الحالي</small><b>${money(t.mon)}</b><small>${N(t.monN)} قسط</small></button>
+   <button class="cd" data-rep="mon"><small>مستحق الشهر: إيرادات</small><b>${money(t.mon)}</b><small>${N(t.monN)} قسط عملاء</small></button>
+   <button class="cd red" data-rep="mon"><small>مستحق الشهر: مصروفات</small><b>${money(t.exp)}</b><small>${N(t.expN)} سلفة</small></button>
    ${(()=>{const ms=today().slice(0,8)+'01',e=collEntries().filter(x=>x.d>=ms&&x.d<=today());return `<button class="cd blue" data-rt="coll" title="مين دفع ودفع كام في أي فترة"><small>المحصّل</small><b>${money(e.reduce((a,x)=>a+x.a,0))}</b><small>الشهر ده · ${N(e.length)} دفعة · اضغط للتفاصيل والفلتر</small></button>`})()}</div>
   <button class="cd" data-rep="pct" style="margin-top:14px;width:100%"><small>نسبة التحصيل من قيمة العقود: <b style="display:inline;font-size:18px">${N(pct)}٪</b></small><div class="prog" style="margin:10px 0 0"><i style="width:${pct}%"></i></div></button>`
   :rt==='app'?`<div class="cards">
@@ -512,6 +519,7 @@ function dueList(late){
   const items=[],pm=late?new Set():paidThisMonth(mStart,mEnd);
   S.contracts.forEach(k=>(k.inst||[]).forEach((i,idx)=>{if(rem(i)<=0.004)return;if(late?isLate(i):(!pm.has(k.id)&&i.due>=mStart&&i.due<=mEnd))items.push({k,i,idx})}));
   items.sort((a,b)=>a.i.due<b.i.due?-1:1);
+  if(!late)return monthDue(items,mStart,mEnd);
   if(!items.length)return `<div class="empty" style="margin-top:22px"><h3>${late?'مفيش متأخرات':'مفيش أقساط مستحقة الشهر ده'}</h3><p>${late?'كل الأقساط اللي فات ميعادها اتسددت.':'كل العملاء دفعوا الشهر ده أو مفيش أقساط.'}</p></div>`;
   const tot=items.reduce((s,x)=>s+rem(x.i),0);
   return `<div class="bar"><b>${late?'إجمالي المتأخر':'المتبقي من أقساط الشهر'}: <span class="num" style="color:${late?'var(--red)':'var(--pr)'}">${money(tot)}</span></b><span class="mut">${items.length.toLocaleString('ar-EG')} قسط</span></div>
@@ -519,6 +527,19 @@ function dueList(late){
   ${items.map(({k,i,idx})=>{const c=custOf(k);const dl=daysLate(i.due);return `<tr class="${isLate(i)?'late':''}"><td class="code num">${esc(c.code)}</td><td><a href="#" data-open="${esc(c.id)}" style="color:inherit"><b>${esc(c.name)}</b></a></td><td class="num">${esc(c.phone)}</td><td class="num"><bdi dir="ltr">${esc(k.no)}</bdi></td><td class="num">${i.n.toLocaleString('ar-EG')} من ${(k.inst.length).toLocaleString('ar-EG')}</td><td class="num">${fmtD(i.due)}${dl>0?` <small style="color:var(--red)">(${dl.toLocaleString('ar-EG')} يوم)</small>`:''}</td><td class="r num"><b>${money(rem(i))}</b></td><td><button class="btn s" data-gk="${esc(k.id)}">تفاصيل</button></td></tr>`}).join('')}
   </tbody></table>`;
 }
+
+// مستحق الشهر الحالي: خانة إيرادات (أقساط العملاء) وخانة مصروفات (أقساط السلف)
+function monthDue(items,ms,me){const tot=r2(items.reduce((s,x)=>s+rem(x.i),0)),lx=loanMonthDue(me),ex=r2(lx.reduce((a,x)=>a+x.a,0)),t=today();
+  const inT=items.length?`<div class="scroll"><table class="ledger stack"><thead><tr><th>الكود</th><th>العميل</th><th>التليفون</th><th>العقد</th><th>القسط</th><th>الاستحقاق</th><th class="r">المتبقي</th><th></th></tr></thead><tbody>
+  ${items.map(({k,i})=>{const c=custOf(k);return `<tr><td class="code num">${esc(c.code)}</td><td><a href="#" data-open="${esc(c.id)}" style="color:inherit"><b>${esc(c.name)}</b></a></td><td class="num">${esc(c.phone)}</td><td class="num"><bdi dir="ltr">${esc(k.no)}</bdi></td><td class="num">${N(i.n)} من ${N(k.inst.length)}</td><td class="num">${fmtD(i.due)}</td><td class="r num"><b>${money(rem(i))}</b></td><td><button class="btn s" data-gk="${esc(k.id)}">تفاصيل</button></td></tr>`}).join('')}
+  </tbody></table></div>`:'<p class="mut">كل العملاء دفعوا الشهر ده أو مفيش أقساط.</p>';
+  const exT=lx.length?`<div class="scroll"><table class="ledger stack"><thead><tr><th>السلفة</th><th>المصدر</th><th>الاستحقاق</th><th class="r">المطلوب</th><th class="r">المتبقي من السلفة</th></tr></thead><tbody>
+  ${lx.map(({l,s,due,a})=>`<tr${due&&due<t?' class="late"':''}><td class="num"><b>${esc(l.no||'—')}</b></td><td>${esc(srcName(l.source))}</td><td class="num">${due?fmtD(due)+(due<t?' <small style="color:var(--red)">متأخر</small>':''):`<small class="mut">من غير تاريخ استحقاق${l.monthly>0?' · قسط شهر':' · المتبقي كله'}</small>`}</td><td class="r num"><b>${money(a)}</b></td><td class="r num">${money(s.rem)}</td></tr>`).join('')}
+  </tbody></table></div>`:'<p class="mut">مفيش أقساط سلف مستحقة الشهر ده.</p>';
+  return `<div class="cards"><div class="cd"><small>إيرادات (أقساط العملاء)</small><b>${money(tot)}</b><small>${N(items.length)} قسط</small></div><div class="cd red"><small>مصروفات (أقساط السلف)</small><b>${money(ex)}</b><small>${N(lx.length)} سلفة</small></div><div class="cd"><small>الفرق</small><b>${money(r2(tot-ex))}</b><small>إيرادات − مصروفات</small></div></div>
+  <h3 style="margin:20px 0 8px">الإيرادات</h3>${inT}
+  <h3 style="margin:24px 0 8px">المصروفات</h3>${exT}
+  <p class="mut" style="font-size:13px">المصروفات = قسط كل سلفة ميعادها لحد ${fmtD(me)} (والمتأخر منها)، والسلف اللي من غير تاريخ استحقاق: اللي بالتقسيط بقسط شهر، واللي من غير تقسيط بالمتبقي كله. الرسوم والفوايد مش محسوبة لأنها بتتكتب وقت السداد.</p>`}
 
 function detail(c){
   const s=cStats(c);
