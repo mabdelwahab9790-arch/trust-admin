@@ -467,7 +467,7 @@ function stats(){const L=loginStats();const t=totals(),pct=t.val?Math.round(t.pa
    <button class="cd" data-rep="rem"><small>إجمالي المتبقي</small><b>${money(t.rem)}</b></button>
    <button class="cd red" data-rep="late"><small>المتأخرات</small><b>${money(t.late)}</b><small>${N(t.lateN)} قسط</small></button>
    <button class="cd" data-rep="mon"><small>مستحقات الشهر: إيرادات</small><b>${money(t.mon)}</b><small>${N(t.monN)} قسط عملاء</small></button>
-   <button class="cd red" data-rep="mon"><small>مستحقات الشهر: مصروفات</small><b>${money(t.exp)}</b><small>${N(t.expN)} سلفة</small></button>
+   <button class="cd red" data-rep="mon" data-mt2="out"><small>مستحقات الشهر: مصروفات</small><b>${money(t.exp)}</b><small>${N(t.expN)} سلفة</small></button>
    ${(()=>{const ms=today().slice(0,8)+'01',e=collEntries().filter(x=>x.d>=ms&&x.d<=today());return `<button class="cd blue" data-rt="coll" title="مين دفع ودفع كام في أي فترة"><small>المحصّل</small><b>${money(e.reduce((a,x)=>a+x.a,0))}</b><small>الشهر ده · ${N(e.length)} دفعة · اضغط للتفاصيل والفلتر</small></button>`})()}</div>
   <button class="cd" data-rep="pct" style="margin-top:14px;width:100%"><small>نسبة التحصيل من قيمة العقود: <b style="display:inline;font-size:18px">${N(pct)}٪</b></small><div class="prog" style="margin:10px 0 0"><i style="width:${pct}%"></i></div></button>`
   :rt==='app'?`<div class="cards">
@@ -536,10 +536,11 @@ function monthDue(items,ms,me){const tot=r2(items.reduce((s,x)=>s+rem(x.i),0)),l
   const exT=lx.length?`<div class="scroll"><table class="ledger stack"><thead><tr><th>السلفة</th><th>المصدر</th><th>الاستحقاق</th><th class="r">المطلوب</th><th class="r">المتبقي من السلفة</th></tr></thead><tbody>
   ${lx.map(({l,s,due,a})=>`<tr${due&&due<t?' class="late"':''}><td class="num"><b>${esc(l.no||'—')}</b></td><td>${esc(srcName(l.source))}</td><td class="num">${due?fmtD(due)+(due<t?' <small style="color:var(--red)">متأخر</small>':''):`<small class="mut">من غير تاريخ استحقاق${l.monthly>0?' · قسط شهر':' · المتبقي كله'}</small>`}</td><td class="r num"><b>${money(a)}</b></td><td class="r num">${money(s.rem)}</td></tr>`).join('')}
   </tbody></table></div>`:'<p class="mut">مفيش أقساط سلف مستحقة الشهر ده.</p>';
-  return `<div class="cards"><div class="cd"><small>إيرادات (أقساط العملاء)</small><b>${money(tot)}</b><small>${N(items.length)} قسط</small></div><div class="cd red"><small>مصروفات (أقساط السلف)</small><b>${money(ex)}</b><small>${N(lx.length)} سلفة</small></div><div class="cd"><small>الفرق</small><b>${money(r2(tot-ex))}</b><small>إيرادات − مصروفات</small></div></div>
-  <h3 style="margin:20px 0 8px">الإيرادات</h3>${inT}
-  <h3 style="margin:24px 0 8px">المصروفات</h3>${exT}
-  <p class="mut" style="font-size:13px">المصروفات = قسط كل سلفة ميعادها لحد ${fmtD(me)} (والمتأخر منها)، والسلف اللي من غير تاريخ استحقاق: اللي بالتقسيط بقسط شهر، واللي من غير تقسيط بالمتبقي كله. الرسوم والفوايد مش محسوبة لأنها بتتكتب وقت السداد.</p>`}
+  const mt=S.mt==='out'?'out':'in';
+  return `<h2 style="margin-top:8px;font-size:clamp(24px,3.4vw,32px)">مستحقات الشهر</h2><div class="rtabs" role="group" aria-label="مستحقات الشهر">${[['in',`الإيرادات · ${money(tot)}`],['out',`المصروفات · ${money(ex)}`]].map(([v,l])=>`<button class="rtab${mt===v?' on':''}" data-mt="${v}" aria-pressed="${mt===v}">${l}</button>`).join('')}</div>
+  <p class="mut" style="margin:10px 0 14px">الفرق (إيرادات − مصروفات): <b class="num" style="color:${tot-ex<0?'var(--red)':'var(--pr)'}">${money(r2(tot-ex))}</b></p>
+  ${mt==='in'?`<p class="mut" style="margin:0 0 8px">أقساط العملاء المستحقة الشهر ده: ${N(items.length)} قسط</p>${inT}`:`<p class="mut" style="margin:0 0 8px">أقساط السلف: ${N(lx.length)} سلفة</p>${exT}
+  <p class="mut" style="font-size:13px">المصروفات = قسط كل سلفة ميعادها لحد ${fmtD(me)} (والمتأخر منها)، والسلف اللي من غير تاريخ استحقاق: اللي بالتقسيط بقسط شهر، واللي من غير تقسيط بالمتبقي كله. الرسوم والفوايد مش محسوبة لأنها بتتكتب وقت السداد.</p>`}`}
 
 function detail(c){
   const s=cStats(c);
@@ -1014,6 +1015,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.sy){S.sy=t.dataset.sy;S.sf=S.st='';render();return}
   if(t.dataset.a==='clrRange'){S.sf=S.st='';render();return}
   if(t.dataset.at){S.at=t.dataset.at;render();return}
+  if(t.dataset.mt){S.mt=t.dataset.mt;render();return}
   if(t.dataset.a==='srcs'){if(S.srcErr){toast('جدول المصادر لسه مش موجود في قاعدة البيانات');return}return srcForm()}
   if(t.dataset.a==='newLoan'){if(S.loansErr){toast('جدول السلف لسه مش موجود في قاعدة البيانات');return}return loanForm()}
   if(t.dataset.le){const l=(S.loans||[]).find(x=>x.id===t.dataset.le);if(l)loanForm(l);return}
@@ -1026,7 +1028,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.colp){S.colF=t.dataset.cf;S.colT=t.dataset.ct;render();return}
   if(t.dataset.colby){S.colBy=t.dataset.colby;render();return}
   if(t.dataset.rt){if(t.dataset.rt==='coll'&&S.rt!=='coll')S.q='';S.rt=t.dataset.rt;render();scrollTo(0,0);return}
-  if(t.dataset.rep)return repList(t.dataset.rep);
+  if(t.dataset.rep){if(t.dataset.rep==='mon')S.mt=t.dataset.mt2||'in';return repList(t.dataset.rep)}
   const a=t.dataset.a;
   if(a==='back'){S.cur=null;S.curK=null;S.tab='list';render();return}
   if(a==='tiles'){S.curK=null;render();scrollTo(0,0);return}
