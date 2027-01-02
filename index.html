@@ -86,6 +86,12 @@ header{border-bottom:1px solid var(--line);background:var(--soft)}
 .hb.pri{background:var(--pr);border-color:var(--pr);color:light-dark(#fff,#0f1217)}.hb.pri svg{stroke:currentColor}.hb.pri small{color:inherit;opacity:.8}
 .hb.warn svg{stroke:var(--red)}.hb.warn small{color:var(--red)}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+/* السلف: جدول على الكمبيوتر، وكروت متجمعة بالجهة على الموبايل */
+.lnMob{display:none}.lnGrp{margin-top:18px}.lnGh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 12px;background:var(--soft);border-radius:12px}
+.lnCard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;background:#fff}.lnTop{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.lnBar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin:10px 0 6px}.lnBar i{display:block;height:100%;background:var(--pr)}
+.lnAct{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.lnAct .btn{flex:1}
+@media(max-width:600px){.lnDesk{display:none}.lnMob{display:block}}
 @media(max-width:800px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .cd{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--card)}
 .cd small{display:block;color:var(--mut);font-size:14px}
@@ -924,15 +930,29 @@ function loanFilter(all){const f=S.lf||{},q=String(f.q||'').trim().toLowerCase()
     if(f.st==='late'||f.st==='due'){const nd=loanNextDue(l,s);if(!nd)return false;if(f.st==='late'&&!(nd<t))return false;if(f.st==='due'&&nd.slice(0,7)!==t.slice(0,7))return false}
     if(q){const ks=(l.kids||[]).map(id=>S.contracts.find(x=>x.id===id)).filter(Boolean),hay=[l.no,l.note,srcName(l.source),...ks.map(k=>k.no+' '+(custOf(k).name||'')+' '+(k.item||''))].join(' ').toLowerCase();if(!hay.includes(q))return false}
     return true})}
+// كروت السلف للموبايل: متجمعة تحت كل جهة، وكل سلفة كارت فيه المتبقي والقسط وميعاده، والسلف اللي خلصت مقفولة تحت
+function loanCards(ls){const t=today(),g=new Map();ls.forEach(x=>{const k=x.l.source||'';if(!g.has(k))g.set(k,[]);g.get(k).push(x)});
+  const card=({l,s})=>{const nd=loanNextDue(l,s),late=nd&&nd<t,pct=l.amount>0?Math.min(100,Math.round(s.paid/l.amount*100)):0,ks=(l.kids||[]).map(id=>S.contracts.find(x=>x.id===id)).filter(Boolean);
+    return `<div class="lnCard"${s.done?' style="opacity:.65"':''}><div class="lnTop"><b class="num" dir="ltr">${esc(l.no||'—')}</b>${s.done?'<b style="color:var(--pr)">خلصت</b>':`<span style="text-align:left"><small class="mut">المتبقي</small> <b class="num" style="color:var(--red);font-size:18px">${money(s.rem)}</b></span>`}</div>
+     <div class="lnBar"><i style="width:${pct}%"></i></div>
+     <div class="mut" style="font-size:13px">اتسدد ${money(s.paid)} من ${money(l.amount)}${s.left&&!s.done?` · فاضل ${N(s.left)} قسط`:''}</div>
+     ${l.monthly&&!s.done?`<div style="margin-top:6px;font-size:14px">القسط <b class="num">${money(l.monthly)}</b>${nd?` · <span style="color:${late?'var(--red)':'var(--pr)'};font-weight:700">${late?'متأخر من':'الجاي'} ${fmtD(nd)}</span>`:''}</div>`:''}
+     ${ks.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${ks.map(k=>`<button class="btn s" style="min-height:30px;padding:0 8px;font-size:13px" data-gk="${esc(k.id)}"><bdi dir="ltr">${esc(k.no)}</bdi> · ${esc(custOf(k).name||'')}</button>`).join('')}</div>`:''}
+     ${l.note?`<div class="mut" style="font-size:13px;margin-top:6px;white-space:pre-wrap">${esc(l.note)}</div>`:''}
+     <div class="lnAct">${s.done?'':`<button class="btn s p" data-lp="${esc(l.id)}" data-la="${l.monthly?r2(Math.min(l.monthly,s.rem)):''}">سداد</button>`}<button class="btn s" data-lv="${esc(l.id)}">الحركات</button><button class="btn s" data-le="${esc(l.id)}">تعديل</button></div></div>`};
+  return `<div class="lnMob">${[...g.entries()].map(([k,xs])=>{const a=xs.filter(x=>!x.s.done),d=xs.filter(x=>x.s.done),rm=r2(a.reduce((q,x)=>q+x.s.rem,0)),mo=r2(a.reduce((q,x)=>q+(x.l.monthly||0),0));
+    return `<div class="lnGrp"><div class="lnGh"><b>${esc(srcName(k))} <small class="mut">(${N(xs.length)})</small></b><span class="num" style="font-size:14px">متبقي <b style="color:var(--red)">${money(rm)}</b>${mo?` · قسط ${money(mo)}`:''}</span></div>
+     ${a.map(card).join('')}${d.length?`<details style="margin-top:8px"><summary class="mut" style="cursor:pointer">خلصت (${N(d.length)}) ▾</summary>${d.map(card).join('')}</details>`:''}</div>`}).join('')}</div>`}
 function loanFilterBar(n,all){const f=S.lf||{},on=f.q||f.src||f.st||f.from||f.to;
-  return `<div class="filters" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:16px">
+  const mob=matchMedia('(max-width:600px)').matches,wrap=x=>mob?`<details style="margin-top:14px"${on?' open':''}><summary class="btn s" style="display:inline-flex;cursor:pointer;list-style:none">فلتر ${on?'(شغال)':''} ▾</summary>${x}</details>`:x;
+  return wrap(`<div class="filters" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:16px">
    <label style="flex:2;min-width:200px;margin:0">بحث<input id="lfq" data-lf="q" type="search" value="${esc(f.q||'')}" placeholder="رقم السلفة، ملاحظة، عقد، عميل" autocomplete="off"></label>
    <label style="flex:1;min-width:140px;margin:0">الجهة<select data-lf="src"><option value="">كل الجهات</option>${(S.srcs||[]).map(x=>`<option value="${esc(x.id)}"${f.src===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
    <label style="flex:1;min-width:140px;margin:0">الحالة<select data-lf="st">${[['','الكل'],['act','شغالة'],['due','قسطها الشهر ده'],['late','متأخرة'],['done','خلصت']].map(([v,t])=>`<option value="${v}"${(f.st||'')===v?' selected':''}>${t}</option>`).join('')}</select></label>
    <label style="flex:1;min-width:140px;margin:0">من تاريخ<input data-lf="from" type="date" value="${esc(f.from||'')}"></label>
    <label style="flex:1;min-width:140px;margin:0">لتاريخ<input data-lf="to" type="date" value="${esc(f.to||'')}"></label>
    ${on?`<button class="btn s" data-a="lfClear" style="min-height:44px">مسح الفلتر</button>`:''}</div>
-   ${on?`<p class="mut" style="margin:8px 0 0">ظاهر ${N(n)} من ${N(all)} سلفة</p>`:''}`}
+   ${on?`<p class="mut" style="margin:8px 0 0">ظاهر ${N(n)} من ${N(all)} سلفة</p>`:''}`)}
 function finView(){
   const all=(S.loans||[]).map(l=>({l,s:loanStats(l)})).sort((a,b)=>(a.s.done-b.s.done)||b.l.d.localeCompare(a.l.d)),ls=loanFilter(all),act_=ls.filter(x=>!x.s.done);
   const tot=r2(ls.reduce((s,x)=>s+x.l.amount,0)),rem=r2(act_.reduce((s,x)=>s+x.s.rem,0)),mon=r2(act_.reduce((s,x)=>s+(x.l.monthly||0),0)),fees=r2(ls.reduce((s,x)=>s+x.s.fees,0));
@@ -940,7 +960,8 @@ function finView(){
   return `<p class="mut" style="margin:14px 0 0">ضيف مصادر التمويل الأول (كارت، كونتكت، فاليو، شخص)، وبعدين كل سلفة بتتسجل هنا مرة واحدة. السلفة اللي تاريخها من ${fmtD(CASH_FROM)} بتنزل وارد في الخزنة لوحدها، والسداد بيتسجل من الخزنة بس: منصرف ← سداد قرض ← اختار السلفة.</p>
   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px"><button class="btn p" data-a="newLoan">+ سلفة جديدة</button><button class="btn" data-a="srcs">+ إضافة مصدر</button></div>${warn}${all.length?loanFilterBar(ls.length,all.length):''}
   <div class="cards"><div class="cd red"><small>المتبقي عليك</small><b>${money(rem)}</b><small>${N(act_.length)} سلفة شغالة</small></div><div class="cd"><small>الأقساط الشهرية</small><b>${money(mon)}</b><small>للسلف الشغالة</small></div><div class="cd"><small>إجمالي السلف</small><b>${money(tot)}</b><small>${N(ls.length)} سلفة</small></div><div class="cd"><small>رسوم وفوايد اتدفعت</small><b>${money(fees)}</b><small>تكلفة التمويل</small></div></div>
-  ${ls.length?`<div class="scroll" style="margin-top:18px"><table class="ledger stack"><thead><tr><th>الرقم</th><th>العقد</th><th>التاريخ</th><th class="r">المبلغ</th><th class="r">القسط الشهري</th><th class="r">اتسدد</th><th class="r">رسوم</th><th class="r">المتبقي</th><th>ملاحظات</th><th></th></tr></thead><tbody>
+  ${ls.length?loanCards(ls):''}
+  ${ls.length?`<div class="scroll lnDesk" style="margin-top:18px"><table class="ledger stack"><thead><tr><th>الرقم</th><th>العقد</th><th>التاريخ</th><th class="r">المبلغ</th><th class="r">القسط الشهري</th><th class="r">اتسدد</th><th class="r">رسوم</th><th class="r">المتبقي</th><th>ملاحظات</th><th></th></tr></thead><tbody>
   ${ls.map(({l,s})=>`<tr id="ln-${esc(l.id)}"${s.done?' style="opacity:.6"':''}><td class="num"><b>${esc(l.no||'—')}</b></td><td>${(()=>{const ks=(l.kids||[]).map(id=>S.contracts.find(x=>x.id===id)).filter(Boolean);return ks.length?ks.map(k=>`<button class="btn s" style="margin:2px 0;min-height:28px;padding:0 8px;font-size:13px;display:block" data-gk="${esc(k.id)}" title="فتح العقد"><bdi dir="ltr">${esc(k.no)}</bdi> · ${esc(custOf(k).name||'')}</button>`).join(''):'<span class="mut">—</span>'})()}</td><td class="num">${fmtD(l.d)}</td><td class="r num">${money(l.amount)}</td><td class="r num">${l.monthly?money(l.monthly)+(l.months?`<br><small class="mut">${N(l.months)} شهر</small>`:'')+(()=>{const nd=loanNextDue(l,s);if(!nd)return '';const late=nd<today();return `<br><small style="color:${late?'var(--red,#c0392b)':'var(--pr)'};font-weight:700">${late?'متأخر من':'القسط الجاي'} ${fmtD(nd)}</small>`})():'<span class="mut">—</span>'}</td><td class="r num">${money(s.paid)}${s.n?`<br><small class="mut">${N(s.n)} دفعة${s.last?' · آخرها '+fmtD(s.last):''}</small>`:''}</td><td class="r num">${s.fees?money(s.fees):'<span class="mut">—</span>'}</td><td class="r num">${s.done?'<b style="color:var(--pr)">خلصت</b>':`<b style="color:var(--red)">${money(s.rem)}</b>${s.left?`<br><small class="mut">حوالي ${N(s.left)} قسط</small>`:''}`}</td><td style="max-width:220px;white-space:pre-wrap;font-size:14px">${l.note?esc(l.note):'<span class="mut">—</span>'}</td><td style="white-space:nowrap"><button class="btn s" data-lv="${esc(l.id)}">الحركات</button> <button class="btn s" data-le="${esc(l.id)}">تعديل</button></td></tr>`).join('')}
   </tbody></table></div>`:all.length?`<div class="empty" style="margin-top:18px"><h3>مفيش سلف بالفلتر ده</h3><p><button class="btn" data-a="lfClear">مسح الفلتر</button></p></div>`:`<div class="empty" style="margin-top:18px"><h3>مفيش سلف متسجلة</h3><p>اضغط "سلفة جديدة" وسجّل أي سلفة أو تقسيط عليك.</p></div>`}
   <p class="mut" style="font-size:13px">المتبقي = مبلغ السلفة − اللي اتسدد (من غير الرسوم). السداد مش مصروف، هو بيقلّل اللي عليك. الرسوم والفوايد بس هي تكلفة التمويل وبتتحسب مصروف. والسلفة مش إيراد، علشان كده بتنزل في الخزنة "قرض / تمويل" لوحدها لو تاريخها من ${fmtD(CASH_FROM)} أو بعده، والسلف الأقدم مش بتأثر على الخزنة.</p>`}
